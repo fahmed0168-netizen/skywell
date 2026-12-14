@@ -203,6 +203,7 @@ static int runShots(App& app, Args& a){
     app.startRun(seed);
     float t = 0.0f, next = 1.1f;
     bool capturedOver = false;
+    bool capturedFlip = false;
     while(t < 70.0f){
       RawInput in;
       if(!app.plat->pump(in)) break;
@@ -227,6 +228,19 @@ static int runShots(App& app, Args& a){
         break;
       }
       t += step;
+      // a frame mid-backflip: the move that gains the height, caught while it is actually spinning
+      if(app.state == ST_PLAY && !capturedFlip && std::fabs(app.player.spin) > 1.6f){
+        uploadChunks(app);
+        renderWorld(app, step, false);
+        renderHud(app);
+        app.plat->swap();
+        shotName(app, path, sizeof(path), "flip");
+        app.renderer.screenshot(path);
+        ++app.shotsTaken;
+        capturedFlip = true;
+        logLine("[shot] %s (backflip: spin %.2f rad at %d m)", path, (double)app.player.spin,
+                (int)app.player.maxY);
+      }
       if(t >= next && app.state == ST_PLAY){
         uploadChunks(app);
         renderWorld(app, step, false);

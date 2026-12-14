@@ -18,8 +18,8 @@ constexpr float kChargeMax    = 0.42f;   // seconds of hold for a full power jum
 constexpr float kFlipBoost    = 12.0f;    // the backflip's extra push
 constexpr float kClingSlideAt = 2.4f;    // cling longer than this and you start sliding
 constexpr float kClingSlide   = 2.6f;    // m/s once you start sliding
-constexpr float kCamDist      = 12.0f;
-constexpr float kFovYDeg      = 52.0f;
+constexpr float kCamDist      = 10.5f;
+constexpr float kFovYDeg      = 50.0f;
 constexpr float kDeathDrop    = 5.4f;    // metres below the camera centre that ends a run
 
 struct Player {

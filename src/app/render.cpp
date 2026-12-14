@@ -8,10 +8,11 @@
 namespace sky {
 
 Vec3 skyColorFor(float y){
-  float t = clampf(y / 500.0f, 0.0f, 1.0f);
-  Vec3 a{0.06f, 0.08f, 0.14f};
-  Vec3 b{0.17f, 0.09f, 0.22f};
-  return Vec3{a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t};
+  // bright and warm, getting paler as you climb towards the sun
+  float t = clampf(y / 260.0f, 0.0f, 1.0f);
+  Vec3 low{0.99f, 0.62f, 0.30f};
+  Vec3 high{1.00f, 0.86f, 0.62f};
+  return Vec3{low.x + (high.x - low.x) * t, low.y + (high.y - low.y) * t, low.z + (high.z - low.z) * t};
 }
 
 void uploadChunks(App& app){
@@ -49,42 +50,50 @@ void addBoxRot(std::vector<SceneVertex>& out, Vec3 pivot, Vec3 c, Vec3 h, float 
 
 // The climber: a little low-poly figure. Posed per state - flat against the wall and reaching
 // while clinging, tucked in flight, curled through the backflip.
-void buildPlayerBody(App& app, std::vector<SceneVertex>& out){
+// The climber: a chunky cartoon figure with a dark outline pass behind it. The outline is what
+// makes it readable at 800x600 against bright foliage: the shape is drawn once slightly larger in
+// near-black and once in colour, with the dark pass pushed back in z so the colour always wins.
+void buildPlayerBodyEx(App& app, std::vector<SceneVertex>& out, float grow, bool outline){
   const Player& p = app.player;
   Vec3 pivot{ p.pos.x, p.pos.y, 0.0f };
   float ang = p.spin;
-  float side = p.wall != 0 ? (float)p.wall : (p.vel.x > 0.0f ? -1.0f : 1.0f);
-  float tuck = p.wall != 0 ? 0.10f : 0.22f;
-  float reach = p.wall != 0 ? 0.30f : 0.16f;
-  float squash = p.wall != 0 ? 0.86f : 1.0f;
+  float tuck = p.wall != 0 ? 0.10f : 0.24f;
+  const Vec3 ink{0.10f, 0.07f, 0.12f};
 
-  Vec3 suit{0.96f, 0.55f, 0.20f}, suitDark{0.78f, 0.40f, 0.14f}, skin{0.98f, 0.89f, 0.76f};
-  Vec3 visor{0.28f, 0.95f, 1.0f}, pants{0.19f, 0.23f, 0.37f}, shoe{0.90f, 0.93f, 0.96f};
-  Vec3 pack{0.16f, 0.42f, 0.46f};
+  Vec3 body{0.99f, 0.96f, 0.90f}, bodyLight{0.93f, 0.88f, 0.80f};
+  Vec3 head{0.99f, 0.93f, 0.84f}, cap{0.93f, 0.24f, 0.22f}, shoe{0.20f, 0.24f, 0.42f};
+  Vec3 hand{0.99f, 0.93f, 0.84f};
 
-  // torso, squashed against the wall when clinging
-  addBoxRot(out, pivot, Vec3{pivot.x, pivot.y, 0.0f}, Vec3{0.24f * squash, 0.29f, 0.15f}, ang, suit);
-  addBoxRot(out, pivot, Vec3{pivot.x, pivot.y + 0.06f, 0.15f}, Vec3{0.15f, 0.04f, 0.02f}, ang, visor);
-  addBoxRot(out, pivot, Vec3{pivot.x, pivot.y + 0.45f, 0.0f}, Vec3{0.17f, 0.16f, 0.15f}, ang, skin);
-  addBoxRot(out, pivot, Vec3{pivot.x, pivot.y + 0.46f, 0.15f}, Vec3{0.12f, 0.05f, 0.02f}, ang, visor);
-  addBoxRot(out, pivot, Vec3{pivot.x - side * 0.10f, pivot.y - 0.02f, -0.20f}, Vec3{0.13f, 0.20f, 0.07f}, ang, pack);
+  auto B = [&](Vec3 c, Vec3 h, Vec3 col){
+    Vec3 cc = outline ? Vec3{c.x, c.y, c.z - grow * 1.8f} : c;
+    Vec3 hh{ h.x + grow, h.y + grow, h.z + grow };
+    addBoxRot(out, pivot, cc, hh, ang, outline ? ink : col);
+  };
 
-  // arms: reaching up the wall when clinging, out for balance in the air
-  float armY = p.wall != 0 ? 0.22f : 0.04f;
-  addBoxRot(out, pivot, Vec3{pivot.x - 0.28f * squash, pivot.y + armY, 0.02f},
-            Vec3{0.065f, 0.19f, 0.075f}, ang, suitDark);
-  addBoxRot(out, pivot, Vec3{pivot.x + 0.28f * squash, pivot.y + armY, 0.02f},
-            Vec3{0.065f, 0.19f, 0.075f}, ang, suitDark);
+  B(Vec3{pivot.x, pivot.y - 0.02f, 0.0f}, Vec3{0.30f, 0.29f, 0.19f}, body);
+  B(Vec3{pivot.x, pivot.y - 0.22f, 0.02f}, Vec3{0.26f, 0.11f, 0.17f}, bodyLight);
+  B(Vec3{pivot.x, pivot.y + 0.40f, 0.0f}, Vec3{0.23f, 0.21f, 0.19f}, head);
+  B(Vec3{pivot.x, pivot.y + 0.60f, 0.0f}, Vec3{0.22f, 0.06f, 0.18f}, cap);
+  B(Vec3{pivot.x, pivot.y + 0.62f, 0.16f}, Vec3{0.13f, 0.05f, 0.06f}, cap);
+  float armY = p.wall != 0 ? 0.26f : 0.06f;
+  B(Vec3{pivot.x - 0.31f, pivot.y + armY, 0.0f}, Vec3{0.075f, 0.15f, 0.08f}, bodyLight);
+  B(Vec3{pivot.x + 0.31f, pivot.y + armY, 0.0f}, Vec3{0.075f, 0.15f, 0.08f}, bodyLight);
+  B(Vec3{pivot.x - 0.31f, pivot.y + armY + 0.16f, 0.0f}, Vec3{0.08f, 0.06f, 0.08f}, hand);
+  B(Vec3{pivot.x + 0.31f, pivot.y + armY + 0.16f, 0.0f}, Vec3{0.08f, 0.06f, 0.08f}, hand);
+  B(Vec3{pivot.x - 0.12f, pivot.y - 0.36f + tuck, 0.0f}, Vec3{0.085f, 0.14f, 0.10f}, shoe);
+  B(Vec3{pivot.x + 0.12f, pivot.y - 0.36f + tuck, 0.0f}, Vec3{0.085f, 0.14f, 0.10f}, shoe);
+  B(Vec3{pivot.x - 0.12f, pivot.y - 0.52f + tuck * 1.4f, 0.04f}, Vec3{0.10f, 0.06f, 0.12f}, shoe);
+  B(Vec3{pivot.x + 0.12f, pivot.y - 0.52f + tuck * 1.4f, 0.04f}, Vec3{0.10f, 0.06f, 0.12f}, shoe);
+  // eyes are colour-only: an outline eye would be invisible
+  if(!outline){
+    addBoxRot(out, pivot, Vec3{pivot.x - 0.09f, pivot.y + 0.40f, 0.19f}, Vec3{0.035f, 0.045f, 0.02f}, ang, ink);
+    addBoxRot(out, pivot, Vec3{pivot.x + 0.09f, pivot.y + 0.40f, 0.19f}, Vec3{0.035f, 0.045f, 0.02f}, ang, ink);
+  }
+}
 
-  // legs: knees up against the wall, tucked in the air
-  addBoxRot(out, pivot, Vec3{pivot.x - 0.11f, pivot.y - 0.38f + tuck, 0.0f},
-            Vec3{0.07f, 0.17f, 0.09f}, ang, pants);
-  addBoxRot(out, pivot, Vec3{pivot.x + 0.11f, pivot.y - 0.38f + tuck, 0.0f},
-            Vec3{0.07f, 0.17f, 0.09f}, ang, pants);
-  addBoxRot(out, pivot, Vec3{pivot.x - 0.11f - reach * 0.2f, pivot.y - 0.58f + tuck * 1.4f, 0.02f},
-            Vec3{0.09f, 0.06f, 0.11f}, ang, shoe);
-  addBoxRot(out, pivot, Vec3{pivot.x + 0.11f + reach * 0.2f, pivot.y - 0.58f + tuck * 1.4f, 0.02f},
-            Vec3{0.09f, 0.06f, 0.11f}, ang, shoe);
+void buildPlayerBody(App& app, std::vector<SceneVertex>& out){
+  buildPlayerBodyEx(app, out, 0.055f, true);
+  buildPlayerBodyEx(app, out, 0.0f, false);
 }
 
 // A coin: two crossed quads, spinning, so it reads from the side view.
@@ -121,7 +130,7 @@ void renderWorld(App& app, float dt, bool menuCamera){
   Mat4 proj = Mat4::perspective(rad(kFovYDeg), aspect, 0.4f, 90.0f);
   Vec3 fog = skyColorFor(cy);
   glClearColor(fog.x, fog.y, fog.z, 1.0f);
-  app.renderer.beginScene(view, proj, eye, Vec3{-0.35f, 0.82f, 0.45f}, fog, 0.011f);
+  app.renderer.beginScene(view, proj, eye, Vec3{-0.35f, 0.82f, 0.45f}, fog, 0.0035f);
 
   Mat4 id;
   if(app.baseUploaded) app.renderer.drawMesh(app.baseMesh, id);
@@ -173,22 +182,28 @@ void renderHud(App& app){
 
   r.beginHud();
   if(app.state == ST_PLAY || app.state == ST_OVER){
+    // the score: a big bare number, no unit, top centre, the way the original shows it
     snprintf(buf, sizeof(buf), "%d", (int)std::floor(app.player.maxY));
-    float sc = 3.6f * s;
+    float sc = 4.6f * s;
     float tw = r.textWidth(buf, sc);
-    r.drawText(w * 0.5f - tw * 0.5f, 16.0f * s, sc, Vec3{1.0f, 1.0f, 1.0f}, 1.0f, buf);
-    r.drawText(w * 0.5f + tw * 0.5f + 8.0f * s, 16.0f * s + 20.0f * s, 1.8f * s,
-               Vec3{0.85f, 0.88f, 0.95f}, 0.9f, "M");
+    float nx = w * 0.5f - tw * 0.5f, ny = 14.0f * s;
+    r.drawText(nx + 3.0f * s, ny + 3.0f * s, sc, Vec3{0.25f, 0.13f, 0.05f}, 0.45f, buf);
+    r.drawText(nx, ny, sc, Vec3{1.0f, 1.0f, 1.0f}, 1.0f, buf);
 
-    snprintf(buf, sizeof(buf), "BEST %d M", app.cfg.best);
-    float bw = r.textWidth(buf, 1.5f * s);
-    r.drawText(w * 0.5f - bw * 0.5f, 72.0f * s, 1.5f * s, Vec3{1.0f, 0.86f, 0.34f}, 0.95f, buf);
+    // coins, top left: a coin and a count
+    float iy = 20.0f * s;
+    r.drawRect(22.0f * s, iy, 20.0f * s, 20.0f * s, Vec3{1.0f, 0.80f, 0.22f}, 1.0f);
+    r.drawRect(26.0f * s, iy + 4.0f * s, 12.0f * s, 12.0f * s, Vec3{1.0f, 0.94f, 0.55f}, 1.0f);
+    snprintf(buf, sizeof(buf), "%d", app.player.coins);
+    r.drawText(50.0f * s, iy + 2.0f * s, 1.9f * s, Vec3{1.0f, 1.0f, 1.0f}, 1.0f, buf);
 
-    // coins: the second half of the score
-    snprintf(buf, sizeof(buf), "COINS %d", app.player.coins);
-    r.drawText(24.0f * s, 20.0f * s, 1.5f * s, Vec3{1.0f, 0.86f, 0.34f}, 0.95f, buf);
-    snprintf(buf, sizeof(buf), "TOTAL %d", app.cfg.coins);
-    r.drawText(24.0f * s, 44.0f * s, 1.2f * s, Vec3{0.95f, 0.80f, 0.45f}, 0.8f, buf);
+    // best, under the coins: a cup and a count
+    float ty = 50.0f * s;
+    r.drawRect(24.0f * s, ty, 16.0f * s, 12.0f * s, Vec3{1.0f, 0.78f, 0.20f}, 1.0f);
+    r.drawRect(29.0f * s, ty + 12.0f * s, 6.0f * s, 5.0f * s, Vec3{1.0f, 0.78f, 0.20f}, 1.0f);
+    r.drawRect(26.0f * s, ty + 17.0f * s, 12.0f * s, 4.0f * s, Vec3{0.95f, 0.62f, 0.12f}, 1.0f);
+    snprintf(buf, sizeof(buf), "%d", app.cfg.best);
+    r.drawText(50.0f * s, ty + 2.0f * s, 1.9f * s, Vec3{1.0f, 1.0f, 1.0f}, 1.0f, buf);
 
     // the charge bar: how hard the jump will be
     if(app.player.charging){
@@ -201,18 +216,19 @@ void renderHud(App& app){
 
     if(app.flash > 0.0f){
       float a = clampf(app.flash / 0.9f, 0.0f, 1.0f);
-      snprintf(buf, sizeof(buf), "%d M", app.flashMark);
+      snprintf(buf, sizeof(buf), "%d", app.flashMark);
       float fw = r.textWidth(buf, 3.0f * s);
-      r.drawText(w * 0.5f - fw * 0.5f, h * 0.28f, 3.0f * s, Vec3{0.55f, 1.0f, 0.75f}, a, buf);
+      r.drawText(w * 0.5f - fw * 0.5f, h * 0.26f, 3.0f * s, Vec3{1.0f, 1.0f, 0.85f}, a, buf);
     }
     if(app.hintTimer > 0.0f && app.state == ST_PLAY){
       float a = clampf(app.hintTimer, 0.0f, 1.0f);
       const char* hint = "HOLD TO JUMP HIGHER    TAP IN THE AIR TO BACKFLIP";
-      float hw = r.textWidth(hint, 1.4f * s);
-      r.drawText(w * 0.5f - hw * 0.5f, h * 0.40f, 1.4f * s, Vec3{1.0f, 0.95f, 0.8f}, a, hint);
+      float hw = r.textWidth(hint, 1.5f * s);
+      r.drawText(w * 0.5f - hw * 0.5f + 2.0f * s, h * 0.40f + 2.0f * s, 1.5f * s, Vec3{0.28f, 0.16f, 0.06f}, 0.5f * a, hint);
+      r.drawText(w * 0.5f - hw * 0.5f, h * 0.40f, 1.5f * s, Vec3{1.0f, 1.0f, 1.0f}, a, hint);
     }
     const char* line = "SPACE / CLICK  HOLD = HIGHER JUMP     TAP IN THE AIR  BACKFLIP     ESC  MENU";
-    r.drawText(24.0f * s, h - 28.0f * s, 1.2f * s, Vec3{0.85f, 0.90f, 1.0f}, 0.75f, line);
+    r.drawText(24.0f * s, h - 28.0f * s, 1.2f * s, Vec3{0.30f, 0.18f, 0.08f}, 0.85f, line);
   }
   r.endHud();
 }
