@@ -145,6 +145,19 @@ void pushWallBand(std::vector<SceneVertex>& out, float y0, float y1, const Palet
     // dark outline behind, light fill in front: on a dark green face a single pale pass was a ghost
     pushNumber(out, -2.66f, y0 + 0.40f, 0.345f, index * 10, ink, -0.03f);
     pushNumber(out, -2.62f, y0 + 0.44f, 0.30f, index * 10, paint, 0.0f);
+    // The flagpole that stands on every ten-metre line in the footage: dark shaft, pale cap, magenta
+    // pennant. World geometry on the face, behind the climber.
+    {
+      float fx = -2.55f;
+      AABB staff{ Vec3{fx - 0.07f, y0 - 0.15f, -0.55f}, Vec3{fx + 0.07f, y0 + 1.55f, -0.30f} };
+      pushBox(out, staff, Vec3{0.20f, 0.14f, 0.10f});
+      AABB cap{ Vec3{fx - 0.12f, y0 + 1.50f, -0.58f}, Vec3{fx + 0.12f, y0 + 1.66f, -0.27f} };
+      pushBox(out, cap, Vec3{0.86f, 0.80f, 0.66f});
+      Vec3 p0{ fx + 0.06f, y0 + 1.52f, -0.42f };
+      Vec3 p1{ fx + 0.06f, y0 + 1.16f, -0.42f };
+      Vec3 p2{ fx + 0.80f, y0 + 1.36f, -0.42f };
+      pushTri(out, p0, p1, p2, Vec3{0.86f, 0.24f, 0.62f});
+    }
   }
   // no horizontal bars on the wall: a bright bar reads as a ledge you can land on, and in this game
   // landing on the wrong thing kills you, so the face stays clear
@@ -176,16 +189,20 @@ void pushBackdrop(std::vector<SceneVertex>& out, float y0, float y1, int index){
   // Clouds in the sky past the column: white tops with a coral underside, far back so they drift
   // slowly. They stay outside the column, so nothing in the play area can read as a ledge.
   {
+    // Small scattered clouds, not one boulder: three lobes at a readable size, kept outside the
+    // column so nothing in the play area can read as a ledge.
     float side = (index & 1) ? 1.0f : -1.0f;
     float k1 = (float)((index * 37) % 7) / 6.0f;
-    float ccx = side * (8.0f + 4.0f * k1);
-    float ccy = y0 + (y1 - y0) * (0.32f + 0.34f * (float)((index * 11) % 5) / 4.0f);
-    float crad = 1.5f + 0.7f * k1;
-    pushBlob(out, ccx, ccy, -6.5f, crad, Vec3{1.00f, 1.00f, 1.00f});
-    pushBlob(out, ccx + crad * 0.85f, ccy - crad * 0.30f, -6.5f, crad * 0.62f,
-             Vec3{1.00f, 0.78f, 0.68f});
-    pushBlob(out, ccx - crad * 0.80f, ccy - crad * 0.22f, -6.5f, crad * 0.52f,
-             Vec3{0.99f, 0.94f, 0.90f});
+    float ccx = side * (7.6f + 3.0f * k1);
+    float ccy = y0 + (y1 - y0) * (0.30f + 0.40f * (float)((index * 11) % 5) / 4.0f);
+    float crad = 0.62f + 0.22f * k1;
+    pushBlob(out, ccx, ccy, -8.5f, crad, Vec3{1.00f, 1.00f, 1.00f});
+    pushBlob(out, ccx + crad * 0.90f, ccy - crad * 0.22f, -8.5f, crad * 0.66f,
+             Vec3{1.00f, 0.80f, 0.70f});
+    pushBlob(out, ccx - crad * 0.85f, ccy - crad * 0.16f, -8.5f, crad * 0.58f,
+             Vec3{1.00f, 0.94f, 0.90f});
+    pushBlob(out, ccx + crad * 0.30f, ccy + crad * 0.55f, -8.5f, crad * 0.52f,
+             Vec3{1.00f, 1.00f, 1.00f});
   }
 }
 
