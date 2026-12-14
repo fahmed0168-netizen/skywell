@@ -85,3 +85,34 @@ OpenGL driver, on a virtual display.
   geometry above the camera.
 - The beam is drawn as a slab across the shaft, which at a glance can read as a pink floor.
 - `--shots` and `--bench` run the same auto-player, so both stop when it dies.
+
+# v1.1.0 - the mechanic rebuilt against the real rules
+
+The first build had the wrong mechanic: it was a vertical shaft you bounced up by tapping, and the
+backflip only added height in the air. The real game clings. This build replaces the controller.
+
+| rule | how it is implemented | measured |
+|---|---|---|
+| arrive at a wall, you stick | on contact the climber is placed on the wall face, velocity zeroed, and holds | crossing ends on the far wall with vx=vy=0 |
+| tap jumps across to the other wall | press starts a charge, release fires; direction is away from the current wall | a full hold crosses in 0.53 s |
+| hold longer = higher and further | 0.42 s of hold maps vx 8->14 m/s and vy 9->15 m/s | tap arrives 1.76 m below where it left; full hold gains 2.82 m |
+| cling too long and you slide | after 2.4 s on a wall the climber slides down at 2.6 m/s | holds position for 2 s, drops 1.0 m by 4 s |
+| tap in the air = backflip | reverses horizontal velocity and adds a 12 m/s push; you land back on the wall you came from | peak 4.98 m vs 2.63 m for the same jump without it, 1.89x |
+| quick double tap climbs the same wall a little | the same reversal, fired early, returns you to the same wall | back on the same wall, 0.09 m higher |
+| mistime and you fall | a weak jump arrives below where it left, and falling 5.4 m below the camera ends the run | short tap arrives 1.76 m lower |
+| one backflip per air time | flipsLeft is reset only on a wall contact | a second tap in the same air time does nothing |
+
+`--selftest` is now 82 checks, 0 failed, and every row above is one of them.
+
+## Scoring, and what is actually known
+
+The sources say: height is what the game is about ("get the monkey as high as possible"), coins are
+placed just out of reach and are "well worth adding up to your score" (Pocket Gamer), and coins buy
+characters and gifts at 100 coins each (Level Winner). The unit shown on the original's HUD is not
+established by any source I could read, and neither is the exact formula that combines height and
+coins.
+
+So this build shows height in metres as the run score, a coin count for the run, and a saved coin
+total, and the high score is the height. That is a defensible reading of the sources, not a copy of
+a formula I could not verify. If the original shows a different unit or adds coins into the score
+number itself, this is the part to correct.

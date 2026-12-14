@@ -1,36 +1,56 @@
 #pragma once
-// The climber. One controller, one fixed timestep, no engine: gravity, a wall kick, a backflip
-// that buys height, and a slow slide down the wall when you hesitate.
+// The climber. Cling to a wall, charge a jump, fly to the other wall. Tap in the air and the
+// backflip reverses you onto the wall you came from, higher than you left it.
 #include "../core/math.h"
 
 namespace sky {
 
-struct Player {
-  Vec2 pos;                 // centre of the body, metres
-  Vec2 vel;
-  int   wall = -1;          // -1 on the left wall, +1 on the right wall, 0 in the air
-  float spin = 0.0f;        // radians, for the backflip
-  float spinVel = 0.0f;
-  int   flips = 1;          // backflips left before the next wall contact
-  bool  alive = true;
-  bool  started = false;    // before the first kick the climber holds on instead of sliding
-  float maxY = 0.0f;
-  float airTime = 0.0f;
-  float kickLock = 0.0f;    // ignores the wall just left for a moment
-  float animPhase = 0.0f;
-  float lean = 0.0f;        // cosmetic tilt, radians
-  int   kicks = 0;
-  int   flipCount = 0;
+// Tuning shared by the controller, the generator and the tests.
+constexpr float kShaftHalfW   = 3.6f;    // inner face of each play wall
+constexpr float kPlayerRadius = 0.34f;
+constexpr float kGravity      = 30.0f;
+constexpr float kMaxFall      = 24.0f;
+constexpr float kJumpVXMin    = 8.0f;    // a tap
+constexpr float kJumpVXMax    = 14.0f;   // a full hold
+constexpr float kJumpVYMin    = 9.0f;
+constexpr float kJumpVYMax    = 15.0f;
+constexpr float kChargeMax    = 0.42f;   // seconds of hold for a full power jump
+constexpr float kFlipBoost    = 12.0f;    // the backflip's extra push
+constexpr float kClingSlideAt = 2.4f;    // cling longer than this and you start sliding
+constexpr float kClingSlide   = 2.6f;    // m/s once you start sliding
+constexpr float kCamDist      = 12.0f;
+constexpr float kFovYDeg      = 52.0f;
+constexpr float kDeathDrop    = 5.4f;    // metres below the camera centre that ends a run
 
-  // Events for this step, cleared at the top of every step.
-  bool evKick = false;
+struct Player {
+  Vec2 pos;                 // body centre
+  Vec2 vel;
+  int   wall = -1;          // -1 left, +1 right, 0 in the air
+  bool  alive = true;
+  bool  charging = false;   // a press is down and the jump has not been released yet
+  float charge = 0.0f;      // seconds held, clamped to kChargeMax
+  float clingTime = 0.0f;
+  float airTime = 0.0f;
+  float maxY = 0.0f;
+  float spin = 0.0f;        // backflip rotation, radians
+  float spinVel = 0.0f;
+  int   flipsLeft = 1;
+  int   jumps = 0;
+  int   flips = 0;
+  int   coins = 0;
+  int   originWall = -1;    // the wall this jump started from
+  float lean = 0.0f;
+
+  // events for the caller, cleared every step
+  bool evJump = false;
   bool evFlip = false;
-  bool evGrab = false;
+  bool evCling = false;
+  bool evSlide = false;
 
   void reset(float startY = 0.0f, int startWall = -1);
-  void step(float dt, bool kickPressed);
-  bool hitsTrap(const class Shaft& shaft) const;
-  float height() const { return maxY; }
+  // press: the button went down this step. release: it came up. held: it is down.
+  void step(float dt, bool press, bool release, bool held);
+  float jumpPower() const { return clampf(charge / kChargeMax, 0.0f, 1.0f); }
   bool attached() const { return wall != 0; }
 };
 

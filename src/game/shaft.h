@@ -5,22 +5,12 @@
 #include <vector>
 #include "../core/math.h"
 #include "../render/renderer.h"
+#include "player.h"
 
 namespace sky {
 
 // Tuning that the physics, the generator and the tests all share.
-constexpr float kShaftHalfW  = 4.0f;    // inner face of each wall, in metres
-constexpr float kPlayerRadius = 0.34f;
 constexpr float kChunkH      = 10.0f;
-constexpr float kGravity     = 26.0f;
-constexpr float kKickVX      = 13.0f;
-constexpr float kKickVY      = 11.0f;
-constexpr float kFlipVY      = 7.0f;
-constexpr float kSlideSpeed  = 3.0f;
-constexpr float kMaxFall     = 22.0f;
-constexpr float kCamDist     = 12.0f;
-constexpr float kFovYDeg     = 50.0f;
-constexpr float kDeathDrop   = 5.8f;    // metres below the camera centre that ends a run
 
 enum TrapKind {
   TRAP_SPIKE   = 0,   // static spikes on a wall face
@@ -54,11 +44,17 @@ struct Trap {
   bool lethalCircle(float& cx, float& cy, float& cr) const;
 };
 
+struct Coin {
+  float x = 0.0f, y = 0.0f;
+  bool taken = false;
+};
+
 struct Chunk {
   int   index = 0;
   float y0 = 0.0f, y1 = 0.0f;
   std::vector<SceneVertex> verts;     // merged static geometry
   std::vector<Trap> traps;
+  std::vector<Coin> coins;
   Mesh  mesh;
   bool  uploaded = false;
 };
@@ -72,6 +68,7 @@ public:
   void trim(float y, float behind = 30.0f);       // forget chunks well below the player
 
   bool hitsTrap(float x, float y, float radius) const;
+  int  collectCoins(float x, float y, float radius);   // marks them taken, returns how many
   const Trap* nearestTrap(float y, float within) const;
 
   const std::vector<Chunk>& chunks() const { return chunks_; }
@@ -79,6 +76,7 @@ public:
   unsigned seed() const { return seed_; }
   int chunkCount() const { return (int)chunks_.size(); }
   int trapCount() const;
+  int coinCount() const;   // coins still in the shaft
   // The bottom of the well, drawn once and never regenerated.
   const std::vector<SceneVertex>& base() const { return base_; }
 

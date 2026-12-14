@@ -51,12 +51,24 @@ static bool bootGraphics(App& app, const Args& a){
   return true;
 }
 
-static bool botKick(App& app){
+// The auto-player: cling, charge for a moment, release, and backflip near the top of the arc.
+// It is a rhythm player, not a good one: it does not look at what is coming.
+static void botDecide(App& app, bool& press, bool& release, bool& held){
+  press = release = held = false;
   const Player& p = app.player;
-  if(!p.alive) return false;
-  if(p.wall != 0) return true;                        // off the wall as soon as it is touched
-  if(p.flips > 0 && p.vel.y < 2.5f) return true;      // backflip near the top of the arc
-  return false;
+  if(!p.alive) return;
+  if(p.wall != 0){
+    if(!app.bot.pressing){
+      press = true; held = true; app.bot.pressing = true; app.bot.hold = 0.0f;
+    } else {
+      app.bot.hold += 1.0f / 120.0f;
+      if(app.bot.hold < 0.34f) held = true;
+      else { release = true; app.bot.pressing = false; }
+    }
+  } else {
+    app.bot.pressing = false;
+    if(p.flipsLeft > 0 && p.vel.y < 1.5f) press = true;    // backflip at the top of the arc
+  }
 }
 
 // ---------------------------------------------------------------- interactive
@@ -74,6 +86,7 @@ static int runInteractive(App& app, Args& a){
 
   const float step = 1.0f / 120.0f;
   float acc = 0.0f;
+  bool wasHeld = false;
   double prev = app.plat->now();
   double fpsClock = prev;
   int fpsFrames = 0;
@@ -98,12 +111,16 @@ static int runInteractive(App& app, Args& a){
       } else if(in.pressed[KEY_R]){
         app.startRun(app.shaft.seed() + 1u);
       } else {
-        bool kick = in.pressed[KEY_SPACE] || in.clicked || (a.bot && botKick(app));
+        bool press = in.pressed[KEY_SPACE] || in.clicked;
+        bool held = in.down[KEY_SPACE] || in.mouseDown;
+        bool release = (a.bot || wasHeld) && !held;
+        if(a.bot) botDecide(app, press, release, held);
+        wasHeld = held;
         acc += dt;
         int guard = 0;
         while(acc >= step && guard < 10 && app.state == ST_PLAY){
-          app.updatePlay(step, kick);
-          kick = false;
+          app.updatePlay(step, press, release, held);
+          press = false; release = false;
           acc -= step;
           ++guard;
         }
@@ -190,7 +207,7 @@ static int runShots(App& app, Args& a){
       RawInput in;
       if(!app.plat->pump(in)) break;
       if(app.state == ST_PLAY){
-        app.updatePlay(step, botKick(app));
+        bool bp, br, bh; botDecide(app, bp, br, bh); app.updatePlay(step, bp, br, bh);
         app.shakeMag = damp(app.shakeMag, 0.0f, 7.0f, step);
       } else if(app.state == ST_OVER){
         app.overTime += step;
@@ -261,13 +278,13 @@ static int runInputTest(App& app, Args& a){
       pressDown = false;
       nextPress = now + 0.10;
     }
-    if(app.state == ST_PLAY) app.updatePlay(step, in.pressed[KEY_SPACE] || in.clicked);
+    if(app.state == ST_PLAY) app.updatePlay(step, in.pressed[KEY_SPACE] || in.clicked, false, in.down[KEY_SPACE] || in.mouseDown);
     uploadChunks(app);
     renderWorld(app, step, false);
     renderHud(app);
     app.plat->swap();
   }
-  int kicks = app.player.kicks;
+  int kicks = app.player.jumps;
   int height = (int)app.player.maxY;
   bool ok = (kicks > 0 && height > 3);
   logLine("[input] posted %d space press(es); the game saw %d kick(s) and climbed %d m -> %s",
@@ -322,7 +339,7 @@ static int runBench(App& app, Args& a){
   for(int i = 0; i < frames; ++i){
     RawInput in;
     app.plat->pump(in);
-    app.updatePlay(step, botKick(app));
+    bool bp, br, bh; botDecide(app, bp, br, bh); app.updatePlay(step, bp, br, bh);
     uploadChunks(app);
     renderWorld(app, step, false);
     renderHud(app);

@@ -36,13 +36,12 @@ void App::updateParticles(float dt){
 }
 
 void App::startRun(unsigned seed){
-  // drop the meshes of the previous shaft before the geometry behind them is replaced
   for(auto& c : shaft.chunks()) if(c.uploaded){ renderer.destroyMesh(c.mesh); c.uploaded = false; }
   if(baseUploaded){ renderer.destroyMesh(baseMesh); baseUploaded = false; }
 
   shaft.reset(seed);
   player.reset(0.0f, -1);
-  camY = 2.2f;
+  camY = 2.4f;
   camX = 0.0f;
   shakeMag = 0.0f;
   shakeT = 0.0f;
@@ -52,10 +51,12 @@ void App::startRun(unsigned seed){
   overTime = 0.0f;
   newBest = false;
   prevBest = cfg.best;
-  hintTimer = 5.0f;
+  hintTimer = 6.0f;
+  bot.hold = 0.0f;
+  bot.pressing = false;
   for(auto& p : parts) p.life = 0.0f;
   state = ST_PLAY;
-  logLine("[run] start seed=%u best=%d", seed, cfg.best);
+  logLine("[run] start seed=%u best=%d m coins=%d", seed, cfg.best, cfg.coins);
 }
 
 void App::die(){
@@ -68,37 +69,44 @@ void App::die(){
   audio.play(Sfx::Die, 0.95f * cfg.sfx);
   int h = (int)std::floor(player.maxY);
   cfg.runs += 1;
+  cfg.coins += player.coins;
   if(h > cfg.best){
     cfg.best = h;
     newBest = true;
     audio.play(Sfx::Best, 0.75f * cfg.sfx);
   }
   saveSettings(cfgPath.c_str(), cfg);
-  logLine("[run] over: height=%d m best=%d flips=%d kicks=%d time=%.1f s%s",
-          h, cfg.best, player.flipCount, player.kicks, (double)runTime, newBest ? " NEW BEST" : "");
+  logLine("[run] over: height=%d m coins=%d best=%d flips=%d jumps=%d time=%.1f s%s",
+          h, player.coins, cfg.best, player.flips, player.jumps, (double)runTime, newBest ? " NEW BEST" : "");
 }
 
-void App::updatePlay(float dt, bool kickPressed){
-  player.step(dt, kickPressed);
+void App::updatePlay(float dt, bool press, bool release, bool held){
+  player.step(dt, press, release, held);
 
-  if(player.evKick){
-    float wx = (float)player.wall;
-    (void)wx;
-    float side = player.vel.x > 0.0f ? -1.0f : 1.0f;   // the wall we just left
-    emitParticles(side * (kShaftHalfW - 0.12f), player.pos.y, 6, Vec3{1.0f, 0.78f, 0.42f}, 3.4f);
+  if(player.evJump){
     audio.play(Sfx::Kick, 0.85f * cfg.sfx);
-    shakeMag = 0.10f * cfg.shake;
+    float side = player.vel.x > 0.0f ? -1.0f : 1.0f;
+    emitParticles(side * (kShaftHalfW - 0.10f), player.pos.y - 0.2f, 5, Vec3{1.0f, 0.78f, 0.42f}, 3.0f);
+    shakeMag = 0.08f * cfg.shake;
   }
   if(player.evFlip){
-    emitParticles(player.pos.x, player.pos.y - 0.3f, 8, Vec3{0.55f, 0.92f, 1.0f}, 3.0f);
     audio.play(Sfx::Flip, 0.85f * cfg.sfx);
+    emitParticles(player.pos.x, player.pos.y - 0.25f, 8, Vec3{0.55f, 0.92f, 1.0f}, 3.2f);
   }
-  if(player.evGrab){
-    audio.play(Sfx::Land, 0.45f * cfg.sfx);
-    emitParticles(player.pos.x, player.pos.y - 0.5f, 3, Vec3{0.9f, 0.9f, 0.95f}, 1.8f);
+  if(player.evCling){
+    audio.play(Sfx::Land, 0.40f * cfg.sfx);
+    emitParticles(player.pos.x, player.pos.y - 0.5f, 3, Vec3{0.9f, 0.9f, 0.95f}, 1.6f);
+  }
+  if(player.evSlide) audio.play(Sfx::Land, 0.25f * cfg.sfx);
+
+  int got = shaft.collectCoins(player.pos.x, player.pos.y, kPlayerRadius);
+  if(got > 0){
+    player.coins += got;
+    emitParticles(player.pos.x, player.pos.y + 0.2f, 6, Vec3{1.0f, 0.86f, 0.30f}, 3.0f);
+    audio.play(Sfx::Best, 0.35f * cfg.sfx);
   }
 
-  if(player.hitsTrap(shaft)){
+  if(shaft.hitsTrap(player.pos.x, player.pos.y, kPlayerRadius * 0.82f)){
     emitParticles(player.pos.x, player.pos.y, 22, Vec3{1.0f, 0.30f, 0.35f}, 7.0f);
     die();
     return;
@@ -109,17 +117,13 @@ void App::updatePlay(float dt, bool kickPressed){
     return;
   }
 
-  // the camera only ever climbs: falling out of the bottom of the frame ends the run
   float target = player.pos.y + 2.0f;
   if(target > camY) camY = damp(camY, target, 22.0f, dt);
-  if(player.pos.y + 3.3f > camY) camY = player.pos.y + 3.3f;
-  camX = damp(camX, player.pos.x * 0.20f, 6.0f, dt);
+  if(player.pos.y + 3.2f > camY) camY = player.pos.y + 3.2f;
+  camX = damp(camX, player.pos.x * 0.18f, 6.0f, dt);
 
   int mark = (int)(player.maxY / 50.0f) * 50;
-  if(mark > flashMark && mark >= 50){
-    flashMark = mark;
-    flash = 1.2f;
-  }
+  if(mark > flashMark && mark >= 50){ flashMark = mark; flash = 1.2f; }
   if(flash > 0.0f) flash -= dt;
   if(hintTimer > 0.0f) hintTimer -= dt;
 

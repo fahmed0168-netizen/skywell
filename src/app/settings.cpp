@@ -13,6 +13,8 @@ void clampSettings(Settings& s){
   if(s.best < 0) s.best = 0;
   if(s.best > 100000) s.best = 100000;
   if(s.runs < 0) s.runs = 0;
+  if(s.coins < 0) s.coins = 0;
+  if(s.coins > 1000000) s.coins = 1000000;
   if(s.fullscreen != 0 && s.fullscreen != 1) s.fullscreen = 0;
 }
 
@@ -36,6 +38,7 @@ bool loadSettings(const char* path, Settings& s){
     else if(!strcmp(key, "shake")) s.shake = v;
     else if(!strcmp(key, "best")) s.best = (int)v;
     else if(!strcmp(key, "runs")) s.runs = (int)v;
+    else if(!strcmp(key, "coins")) s.coins = (int)v;
     else if(!strcmp(key, "fullscreen")) s.fullscreen = (int)v;
     else logLine("[cfg] unknown key '%s' ignored", key);
   }
@@ -44,8 +47,8 @@ bool loadSettings(const char* path, Settings& s){
   clampSettings(s);
   if(before.best != s.best || before.master != s.master || before.sfx != s.sfx || before.shake != s.shake)
     logLine("[cfg] values out of range were clamped on load");
-  logLine("[cfg] loaded %d key(s) from %s: master=%.2f sfx=%.2f shake=%.2f best=%d runs=%d fullscreen=%d",
-          seen, path, (double)s.master, (double)s.sfx, (double)s.shake, s.best, s.runs, s.fullscreen);
+  logLine("[cfg] loaded %d key(s) from %s: master=%.2f sfx=%.2f shake=%.2f best=%d runs=%d coins=%d fullscreen=%d",
+          seen, path, (double)s.master, (double)s.sfx, (double)s.shake, s.best, s.runs, s.coins, s.fullscreen);
   return true;
 }
 
@@ -63,6 +66,7 @@ bool saveSettings(const char* path, const Settings& in){
   fprintf(f, "shake %.3f\n", (double)s.shake);
   fprintf(f, "best %d\n", s.best);
   fprintf(f, "runs %d\n", s.runs);
+  fprintf(f, "coins %d\n", s.coins);
   fprintf(f, "fullscreen %d\n", s.fullscreen);
   fclose(f);
   logLine("[cfg] saved %s", path);

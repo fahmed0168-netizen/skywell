@@ -20,6 +20,7 @@ struct Settings {
   float shake = 0.70f;
   int   best = 0;
   int   runs = 0;
+  int   coins = 0;
   int   fullscreen = 0;
 };
 
@@ -30,6 +31,11 @@ bool saveSettings(const char* path, const Settings& s);
 struct Particle {
   float x = 0, y = 0, vx = 0, vy = 0, life = 0, maxLife = 1, size = 0.08f;
   Vec3 color;
+};
+
+struct Bot {
+  float hold = 0.0f;
+  bool pressing = false;
 };
 
 struct App {
@@ -58,6 +64,7 @@ struct App {
   bool  newBest = false;
   int   prevBest = 0;
   float hintTimer = 0.0f;
+  Bot   bot;
 
   Particle parts[80];
   Mesh baseMesh;
@@ -74,7 +81,7 @@ struct App {
   double benchWorst = 0.0;
 
   void startRun(unsigned seed);
-  void updatePlay(float dt, bool kickPressed);
+  void updatePlay(float dt, bool press, bool release, bool held);
   void updateMenu(float dt);
   void die();
   void emitParticles(float x, float y, int count, Vec3 color, float speed);

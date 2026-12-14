@@ -270,8 +270,8 @@ void drawOverScreen(App& app, const RawInput& in){
   snprintf(buf, sizeof(buf), "%d M", (int)std::floor(app.player.maxY));
   float hw = r.textWidth(buf, 4.0f * s);
   r.drawText(w * 0.5f - hw * 0.5f, py + 90.0f * s, 4.0f * s, Vec3{1, 1, 1}, 1.0f, buf);
-  snprintf(buf, sizeof(buf), "BEST %d M      FLIPS %d      KICKS %d", app.cfg.best,
-           app.player.flipCount, app.player.kicks);
+  snprintf(buf, sizeof(buf), "BEST %d M      FLIPS %d      JUMPS %d", app.cfg.best,
+           app.player.flips, app.player.jumps);
   float bw = r.textWidth(buf, 1.5f * s);
   r.drawText(w * 0.5f - bw * 0.5f, py + 168.0f * s, 1.5f * s, Vec3{1.0f, 0.86f, 0.34f}, 0.95f, buf);
   const char* hint = "SPACE OR CLICK TO CLIMB AGAIN      ESC FOR THE MENU";

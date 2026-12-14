@@ -235,6 +235,14 @@ void Shaft::generate(int index){
     }
     c.traps.push_back(t);
   }
+  // coins: the thing that makes a risky jump worth taking
+  int coins = 1 + rng.i(2) + (index > 4 ? 1 : 0);
+  for(int i = 0; i < coins; ++i){
+    Coin cn;
+    cn.x = -2.0f + rng.f() * 4.0f;
+    cn.y = c.y0 + 3.0f + rng.f() * (kChunkH - 5.0f);
+    c.coins.push_back(cn);
+  }
   chunks_.push_back(c);
   generated_ = index + 1;
 }
@@ -261,6 +269,12 @@ void Shaft::trim(float y, float behind){
   }
 }
 
+int Shaft::coinCount() const {
+  int n = 0;
+  for(const auto& c : chunks_) for(const auto& cn : c.coins) if(!cn.taken) ++n;
+  return n;
+}
+
 int Shaft::trapCount() const {
   int n = 0;
   for(const auto& c : chunks_) n += (int)c.traps.size();
@@ -282,6 +296,19 @@ bool Shaft::hitsTrap(float x, float y, float radius) const {
     }
   }
   return false;
+}
+
+int Shaft::collectCoins(float x, float y, float radius){
+  int n = 0;
+  for(auto& c : chunks_){
+    if(y < c.y0 - 2.0f || y > c.y1 + 2.0f) continue;
+    for(auto& cn : c.coins){
+      if(cn.taken) continue;
+      float dx = cn.x - x, dy = cn.y - y;
+      if(dx*dx + dy*dy < (radius + 0.42f) * (radius + 0.42f)){ cn.taken = true; ++n; }
+    }
+  }
+  return n;
 }
 
 const Trap* Shaft::nearestTrap(float y, float within) const {
