@@ -83,7 +83,8 @@ public:
   // Is there a kick surface at this height on this side? This is the only place the controller asks.
   bool kickableAt(int side, float y) const;
   // 0 = jungle, 1 = castle. Themes alternate every two chunks (20 m) as you climb.
-  static int themeForIndex(int index) { return ((index / 2) % 2 + 2) % 2; }
+  static int themeForIndex(int index);   // one theme per run, set when the level starts
+  static void setRunTheme(int t);
   int themeAt(float y) const { int i = (int)(y / kChunkH); if(i < 0) i = 0; return themeForIndex(i); }
   void setBackdropKickable(bool on) { backdropKickable_ = on; }
   bool backdropKickable() const { return backdropKickable_; }

@@ -6,6 +6,8 @@
 namespace sky {
 
 namespace {
+int g_runTheme = 0;   // one theme for the whole run: jungle 0, castle 1
+
 
 struct Palette { Vec3 dark, light, rib, accent; };
 
@@ -142,24 +144,24 @@ void pushWallBand(std::vector<SceneVertex>& out, float y0, float y1, const Palet
     pushBox(out, face, faceCol);
     if(castle){
       Vec3 seam{0.52f, 0.57f, 0.64f};
-      for(int row = 0; row < 8; ++row){
-        float yy = y0 + 1.25f * (float)row;
-        AABB hline{ Vec3{-kShaftHalfW, yy - 0.035f, -0.79f}, Vec3{kShaftHalfW, yy + 0.035f, -0.74f} };
+      for(int row = 0; row < 16; ++row){
+        float yy = y0 + 0.62f * (float)row;
+        AABB hline{ Vec3{-kShaftHalfW, yy - 0.022f, -0.79f}, Vec3{kShaftHalfW, yy + 0.022f, -0.74f} };
         pushBox(out, hline, seam);
-        float off = (row & 1) ? 0.9f : 0.0f;
-        for(float vx = -kShaftHalfW + 0.9f + off; vx < kShaftHalfW; vx += 1.8f){
-          AABB vline{ Vec3{vx - 0.035f, yy, -0.79f}, Vec3{vx + 0.035f, yy + 1.25f, -0.74f} };
+        float off = (row & 1) ? 0.45f : 0.0f;
+        for(float vx = -kShaftHalfW + 0.45f + off; vx < kShaftHalfW; vx += 0.9f){
+          AABB vline{ Vec3{vx - 0.022f, yy, -0.79f}, Vec3{vx + 0.022f, yy + 0.62f, -0.74f} };
           pushBox(out, vline, seam);
         }
       }
-      // Moss grows in short narrow patches, not as full-height green pillars.
-      for(int m = 0; m < 5; ++m){
-        float mx = -2.8f + 1.35f * (float)((index * 13 + m * 11) % 5);
-        float mw = 0.10f + 0.09f * (float)((index + m * 3) % 3);
-        float my = y0 + 1.1f * (float)((index * 7 + m * 5) % 8);
-        float mh = 0.7f + 0.5f * (float)((index + m) % 3);
-        AABB strip{ Vec3{mx - mw, my, -0.73f}, Vec3{mx + mw, my + mh, -0.68f} };
-        pushBox(out, strip, Vec3{0.30f, 0.58f, 0.28f});
+      // Moss: irregular blobs hanging from the joints, in two greens, not rectangles on the face.
+      for(int m = 0; m < 9; ++m){
+        float mx = -3.0f + 0.75f * (float)((index * 13 + m * 11) % 9);
+        float my = y0 + 0.62f * (float)((index * 5 + m * 3) % 16);
+        float mr = 0.09f + 0.07f * (float)((index + m) % 3);
+        Vec3 mg = (m & 1) ? Vec3{0.34f, 0.62f, 0.30f} : Vec3{0.25f, 0.50f, 0.25f};
+        pushBlob(out, mx, my - mr * 0.7f, -0.70f, mr, mg);
+        if(m % 3 == 0) pushBlob(out, mx + mr * 0.8f, my - mr * 1.6f, -0.70f, mr * 0.7f, mg);
       }
     }
     // The face stays flat. Tiled rectangles across it read as a bad texture; the reference's column
@@ -342,9 +344,14 @@ void Shaft::clear(){
   generated_ = 0;
 }
 
+int Shaft::themeForIndex(int){ return g_runTheme; }
+
+void Shaft::setRunTheme(int t){ g_runTheme = (t == 1) ? 1 : 0; }
+
 void Shaft::reset(unsigned seed){
   clear();
   seed_ = seed ? seed : 1u;
+  g_runTheme = (seed_ % 2u) ? 1 : 0;   // one theme per run; the level picks it at the start
   buildBase();
   ensure(0.0f, 4);
   // Always a kick surface under the start. Without it the climber has nothing to hold at spawn and
@@ -390,12 +397,14 @@ void Shaft::generate(int index){
       pg.hh = 0.50f;
       c.pegs.push_back(pg);
       float px = pg.x;
-      AABB edge{ Vec3{px - 0.26f, py - 0.55f, -0.40f}, Vec3{px + 0.26f, py + 0.55f, 0.06f} };
+      // A flat rounded bar with a darker outline: thin in depth so there is no visible side or top
+      // face. A deep box reads as a crate stuck on the wall, which is what it looked like before.
+      AABB edge{ Vec3{px - 0.26f, py - 0.62f, -0.28f}, Vec3{px + 0.26f, py + 0.62f, -0.18f} };
       pushBox(c.verts, edge, Vec3{0.42f, 0.16f, 0.05f});
-      AABB bar{ Vec3{px - 0.21f, py - 0.50f, -0.36f}, Vec3{px + 0.21f, py + 0.50f, 0.10f} };
+      AABB bar{ Vec3{px - 0.19f, py - 0.55f, -0.17f}, Vec3{px + 0.19f, py + 0.55f, -0.12f} };
       pushBox(c.verts, bar, Vec3{1.00f, 0.56f, 0.12f});
-      AABB hi{ Vec3{px - 0.07f, py - 0.42f, 0.11f}, Vec3{px + 0.07f, py + 0.42f, 0.14f} };
-      pushBox(c.verts, hi, Vec3{1.00f, 0.74f, 0.34f});
+      AABB cap{ Vec3{px - 0.22f, py + 0.45f, -0.17f}, Vec3{px + 0.22f, py + 0.62f, -0.12f} };
+      pushBox(c.verts, cap, Vec3{1.00f, 0.60f, 0.16f});
       side = -side;
       py += 2.0f + prng.f() * 2.0f;
     }
