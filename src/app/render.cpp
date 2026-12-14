@@ -187,7 +187,14 @@ void renderHud(App& app){
     float sc = 4.6f * s;
     float tw = r.textWidth(buf, sc);
     float nx = w * 0.5f - tw * 0.5f, ny = 14.0f * s;
-    r.drawText(nx + 3.0f * s, ny + 3.0f * s, sc, Vec3{0.25f, 0.13f, 0.05f}, 0.45f, buf);
+    // a soft dark wash behind the number so it reads on bright sky, without becoming a panel
+    for(int i = 0; i < 3; ++i){
+      float pad = (30.0f + 22.0f * (float)i) * s;
+      r.drawRect(w * 0.5f - tw * 0.5f - pad, ny - 8.0f * s + (float)i * 4.0f * s,
+                 tw + pad * 2.0f, (sc * 0.80f + 16.0f * s) - (float)i * 8.0f * s,
+                 Vec3{0.20f, 0.10f, 0.02f}, 0.09f);
+    }
+    r.drawText(nx + 3.0f * s, ny + 3.0f * s, sc, Vec3{0.25f, 0.13f, 0.05f}, 0.55f, buf);
     r.drawText(nx, ny, sc, Vec3{1.0f, 1.0f, 1.0f}, 1.0f, buf);
 
     // coins, top left: a coin and a count

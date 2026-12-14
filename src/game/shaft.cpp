@@ -100,14 +100,10 @@ void pushWallBand(std::vector<SceneVertex>& out, float y0, float y1, const Palet
 void pushBackdrop(std::vector<SceneVertex>& out, float y0, float y1, int index){
   const float zFar = -24.0f, zNear = -9.5f;
   // both layers sit outside the well, so the shaft itself stays open sky and stays readable
-  // clouds: small and far, so they read as sky rather than as rock
-  for(int i = 0; i < 4; ++i){
-    float cx = -6.0f + 4.0f * (float)i + (float)((index * 11 + i * 7) % 5) - 2.0f;
-    float cy = y0 + (y1 - y0) * (0.25f + 0.5f * (float)((index + i) % 3));
-    float rad = 0.9f + 0.5f * (float)((index * 3 + i) % 3);
-    pushBlob(out, cx, cy, -20.0f, rad, Vec3{1.0f, 0.99f, 0.97f});
-    pushBlob(out, cx + rad * 1.1f, cy - rad * 0.2f, -20.2f, rad * 0.7f, Vec3{1.0f, 0.99f, 0.96f});
-  }
+  // No cloud geometry inside the play column. A shape floating in the shaft reads as a ledge you
+  // can land on, and this game kills you for landing on the wrong thing, so the sky stays clean
+  // and the only things in the column are walls, hazards and coins. Interest comes from the tree
+  // crowns at the sides, which sit outside the play line.
   for(int i = 0; i < 4; ++i){
     float side = (i % 2) ? 1.0f : -1.0f;
     float cx = side * (6.6f + 1.9f * (float)((index * 7 + i * 3) % 4));
