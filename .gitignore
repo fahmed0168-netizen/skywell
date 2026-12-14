@@ -1,0 +1,7 @@
+build/
+*.o
+*.ppm
+shots/
+skywell.cfg
+skywell.log
+*.exe
