@@ -126,6 +126,12 @@ void App::updatePlay(float dt, bool press, bool release, bool held){
   if(mark > flashMark && mark >= 50){ flashMark = mark; flash = 1.2f; }
   if(flash > 0.0f) flash -= dt;
   if(hintTimer > 0.0f) hintTimer -= dt;
+  // the tutorial line is not furniture: once the player has jumped and flipped, it goes away
+  if(!hintDone && player.jumps >= 1 && player.flips >= 1){
+    hintDone = true;
+    hintTimer = 0.0f;
+    logLine("[hint] jump and backflip both performed, tutorial line retired");
+  }
 
   runTime += dt;
   shaft.update(dt);

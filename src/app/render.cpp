@@ -227,7 +227,7 @@ void renderHud(App& app){
       float fw = r.textWidth(buf, 3.0f * s);
       r.drawText(w * 0.5f - fw * 0.5f, h * 0.26f, 3.0f * s, Vec3{1.0f, 1.0f, 0.85f}, a, buf);
     }
-    if(app.hintTimer > 0.0f && app.state == ST_PLAY){
+    if(app.hintTimer > 0.0f && !app.hintDone && app.state == ST_PLAY){
       float a = clampf(app.hintTimer, 0.0f, 1.0f);
       const char* hint = "HOLD TO JUMP HIGHER    TAP IN THE AIR TO BACKFLIP";
       float hw = r.textWidth(hint, 1.5f * s);
@@ -235,7 +235,11 @@ void renderHud(App& app){
       r.drawText(w * 0.5f - hw * 0.5f, h * 0.40f, 1.5f * s, Vec3{1.0f, 1.0f, 1.0f}, a, hint);
     }
     const char* line = "SPACE / CLICK  HOLD = HIGHER JUMP     TAP IN THE AIR  BACKFLIP     ESC  MENU";
-    r.drawText(24.0f * s, h - 28.0f * s, 1.2f * s, Vec3{0.30f, 0.18f, 0.08f}, 0.85f, line);
+    // a translucent strip behind the key line: dark brown text vanished where it crossed the dark
+    // foliage, which read as two half-lines. A strip plus a light colour reads on every background.
+    r.drawRect(0.0f, h - 40.0f * s, w, 40.0f * s, Vec3{0.12f, 0.07f, 0.02f}, 0.22f);
+    r.drawText(25.0f * s, h - 27.0f * s, 1.2f * s, Vec3{0.16f, 0.09f, 0.02f}, 0.75f, line);
+    r.drawText(24.0f * s, h - 28.0f * s, 1.2f * s, Vec3{0.98f, 0.97f, 0.94f}, 0.95f, line);
   }
   r.endHud();
 }

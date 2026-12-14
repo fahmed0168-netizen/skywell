@@ -191,9 +191,9 @@ static int runShots(App& app, Args& a){
   in0.mouseY = 212.0f * app.renderer.hudScale();
   renderHud(app);
   drawMenuScreen(app, in0);
-  app.plat->swap();
   shotName(app, path, sizeof(path), "menu");
   app.renderer.screenshot(path);
+  app.plat->swap();
   ++app.shotsTaken;
   logLine("[shot] %s (menu)", path);
 
@@ -218,9 +218,9 @@ static int runShots(App& app, Args& a){
           renderWorld(app, step, false);
           renderHud(app);
           drawOverScreen(app, in);
-          app.plat->swap();
           shotName(app, path, sizeof(path), "over");
           app.renderer.screenshot(path);
+          app.plat->swap();
           ++app.shotsTaken;
           logLine("[shot] %s (over at %d m)", path, (int)app.player.maxY);
           capturedOver = true;
@@ -233,9 +233,9 @@ static int runShots(App& app, Args& a){
         uploadChunks(app);
         renderWorld(app, step, false);
         renderHud(app);
-        app.plat->swap();
         shotName(app, path, sizeof(path), "flip");
         app.renderer.screenshot(path);
+        app.plat->swap();
         ++app.shotsTaken;
         capturedFlip = true;
         logLine("[shot] %s (backflip: spin %.2f rad at %d m)", path, (double)app.player.spin,
@@ -245,9 +245,9 @@ static int runShots(App& app, Args& a){
         uploadChunks(app);
         renderWorld(app, step, false);
         renderHud(app);
-        app.plat->swap();
         shotName(app, path, sizeof(path), "climb");
         app.renderer.screenshot(path);
+        app.plat->swap();
         ++app.shotsTaken;
         logLine("[shot] %s height %d m, %d trap(s) in the shaft, %d chunk(s), draw calls %d",
                 path, (int)app.player.maxY, app.shaft.trapCount(), app.shaft.chunkCount(),

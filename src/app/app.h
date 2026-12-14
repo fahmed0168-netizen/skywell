@@ -64,6 +64,7 @@ struct App {
   bool  newBest = false;
   int   prevBest = 0;
   float hintTimer = 0.0f;
+  bool  hintDone = false;   // the centre tutorial line is gone for good once it has been earned
   Bot   bot;
 
   Particle parts[80];
