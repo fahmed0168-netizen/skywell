@@ -61,29 +61,104 @@ void pushBlob(std::vector<SceneVertex>& out, float cx, float cy, float cz, float
   pushBox(out, bot, col);
 }
 
+// A blocky seven-segment digit, painted flat on the column face. The height markers are the only
+// text that lives in the world rather than on the HUD, so it stays simple and reads small.
+void pushDigit(std::vector<SceneVertex>& out, float x, float y, float s, int d, Vec3 col){
+  static const int kSeg[10][7] = {
+    {1,1,1,1,1,1,0},{0,1,1,0,0,0,0},{1,1,0,1,1,0,1},{1,1,1,1,0,0,1},{0,1,1,0,0,1,1},
+    {1,0,1,1,0,1,1},{1,0,1,1,1,1,1},{1,1,1,0,0,0,0},{1,1,1,1,1,1,1},{1,1,1,1,0,1,1}};
+  if(d < 0 || d > 9) return;
+  const float w = s * 0.62f, th = s * 0.15f, zz0 = -0.60f, zz1 = -0.52f;
+  auto seg = [&](float cx, float cy, float hw, float hh){
+    AABB b{ Vec3{cx - hw, cy - hh, zz0}, Vec3{cx + hw, cy + hh, zz1} };
+    pushBox(out, b, col);
+  };
+  if(kSeg[d][0]) seg(x + w * 0.5f, y + s, w * 0.42f, th * 0.5f);
+  if(kSeg[d][1]) seg(x + w, y + s * 0.5f, th * 0.5f, s * 0.30f);
+  if(kSeg[d][2]) seg(x + w, y - s * 0.5f, th * 0.5f, s * 0.30f);
+  if(kSeg[d][3]) seg(x + w * 0.5f, y - s, w * 0.42f, th * 0.5f);
+  if(kSeg[d][4]) seg(x, y - s * 0.5f, th * 0.5f, s * 0.30f);
+  if(kSeg[d][5]) seg(x, y + s * 0.5f, th * 0.5f, s * 0.30f);
+  if(kSeg[d][6]) seg(x + w * 0.5f, y, w * 0.42f, th * 0.5f);
+}
+
+void pushNumber(std::vector<SceneVertex>& out, float x, float y, float s, int v, Vec3 col){
+  char b[12];
+  int n = 0;
+  if(v <= 0){ b[n++] = '0'; }
+  while(v > 0 && n < 11){ b[n++] = (char)('0' + v % 10); v /= 10; }
+  for(int i = 0; i < n; ++i)
+    pushDigit(out, x + (float)i * s * 0.95f, y, s, b[n - 1 - i] - '0', col);
+}
+
 void pushWallBand(std::vector<SceneVertex>& out, float y0, float y1, const Palette& p, int index){
-  const float t = 1.4f;
   // shallow in z on purpose: the camera looks straight down the shaft, and a deep wall would put
   // its front face much closer to the camera than the play line, which makes the well look narrow
   const float z0 = -0.9f, z1 = 0.9f;
-  // warm rock behind the leaves, so the wall has body where the clumps part
+  // A narrow body just outside the play line, then clumps. Nothing solid reaches further out, so
+  // the column's edge is ragged and the sky, the trees and the river stay visible past it.
+  const float t = 0.50f;
   AABB l{ { -kShaftHalfW - t, y0, z0 }, { -kShaftHalfW - 0.02f, y1, z1 } };
   AABB r{ {  kShaftHalfW + 0.02f, y0, z0 }, {  kShaftHalfW + t, y1, z1 } };
-  pushBox(out, l, Vec3{0.87f, 0.78f, 0.62f});
-  pushBox(out, r, Vec3{0.89f, 0.80f, 0.64f});
+  pushBox(out, l, p.dark);
+  pushBox(out, r, p.dark);
 
-  // big rounded foliage clumps along the face, always just outside the play line
+  // rounded foliage clumps along the face, always just outside the play line
   for(int i = 0; i < 5; ++i){
     float cy = y0 + (y1 - y0) * ((float)i + 0.5f) / 5.0f;
     float k = (float)((index * 31 + i * 17) % 7) / 6.0f;
-    float rad = 0.85f + 0.75f * k;
+    float rad = 0.50f + 0.52f * k;
     Vec3 leaf = (i & 1) ? p.light : p.dark;
     // the clumps sit strictly outside the play line: a blob whose inner edge crossed it would
     // draw over the climber, which is exactly what made the character hard to see
-    pushBlob(out, -kShaftHalfW - rad * 1.02f, cy, 0.0f, rad, leaf);
-    pushBlob(out,  kShaftHalfW + rad * 1.02f, cy, 0.0f, rad, leaf);
-    pushBlob(out, -kShaftHalfW - rad * 1.95f, cy + 0.5f, -0.6f, rad * 0.75f, shade(leaf, 0.72f));
-    pushBlob(out,  kShaftHalfW + rad * 1.95f, cy - 0.5f, -0.6f, rad * 0.75f, shade(leaf, 0.72f));
+    pushBlob(out, -kShaftHalfW - rad * 0.80f, cy, 0.0f, rad, leaf);
+    pushBlob(out,  kShaftHalfW + rad * 0.80f, cy + 0.45f, 0.0f, rad, leaf);
+    float k2 = (float)((index * 13 + i * 29) % 5) / 4.0f;
+    float rad2 = 0.34f + 0.30f * k2;
+    pushBlob(out, -kShaftHalfW - rad * 0.80f - rad2 * 0.9f, cy + 0.9f, -0.5f, rad2, shade(leaf, 0.80f));
+    pushBlob(out,  kShaftHalfW + rad * 0.80f + rad2 * 0.9f, cy - 0.8f, -0.5f, rad2, shade(leaf, 0.80f));
+  }
+
+  // The column face the climber works against: solid foliage filling the play line, drawn behind
+  // the player. Without it the well reads as a gap between two trees, which is the opposite of the
+  // reference, where the monkey climbs up the front of one wide column with sky past its edges.
+  {
+    AABB face{ Vec3{-kShaftHalfW - 0.05f, y0, -1.15f}, Vec3{kShaftHalfW + 0.05f, y1, -0.80f} };
+    pushBox(out, face, p.dark);
+    // flat clumps on the face, in front of the panel and behind the climber: a solid slab reads as
+    // a wall of paint, and the clumps are what make it look like packed foliage
+    for(int i = 0; i < 7; ++i){
+      float k = (float)((index * 19 + i * 23) % 6) / 5.0f;
+      float cy = y0 + (y1 - y0) * ((float)i + 0.4f) / 7.0f;
+      float fx = ((float)((index * 7 + i * 11) % 5) - 2.0f) * 1.05f;
+      float hw = 0.55f + 0.75f * k;
+      float hh = 0.32f + 0.42f * k;
+      AABB cl{ Vec3{fx - hw, cy - hh, -0.80f}, Vec3{fx + hw, cy + hh, -0.62f} };
+      pushBox(out, cl, (i & 1) ? p.light : shade(p.light, 0.86f));
+    }
+  }
+
+  // Orange wooden pegs jutting from the column edges: the reference's clearest handhold cue.
+  for(int i = 0; i < 2; ++i){
+    float sgn = (i & 1) ? 1.0f : -1.0f;
+    float py = y0 + (y1 - y0) * (0.30f + 0.40f * (float)i);
+    float px = sgn * (kShaftHalfW - 0.55f);
+    AABB peg{ Vec3{px - 0.15f, py - 0.46f, -0.30f}, Vec3{px + 0.15f, py + 0.46f, 0.08f} };
+    pushBox(out, peg, Vec3{0.90f, 0.52f, 0.16f});
+    AABB cap{ Vec3{px - 0.19f, py + 0.38f, -0.34f}, Vec3{px + 0.19f, py + 0.54f, 0.12f} };
+    pushBox(out, cap, Vec3{0.98f, 0.66f, 0.24f});
+  }
+
+  // The height marker: every chunk base is a multiple of 10 m, so the line and its painted number
+  // land on 10 m intervals. It sits in front of the face and behind the climber, so it reads as
+  // painted on the column.
+  {
+    Vec3 ink{0.16f, 0.09f, 0.04f}, paint{0.99f, 0.95f, 0.80f};
+    for(float x = -8.6f; x < 8.6f; x += 0.64f){
+      AABB d{ Vec3{x, y0 - 0.05f, -0.62f}, Vec3{x + 0.36f, y0 + 0.05f, -0.54f} };
+      pushBox(out, d, ink);
+    }
+    pushNumber(out, -2.62f, y0 + 0.44f, 0.30f, index * 10, paint);
   }
   // bright rock bands across the face: the thing the eye tracks while climbing
   for(int i = 0; i < 4; ++i){
@@ -220,8 +295,9 @@ void Shaft::generate(int index){
 
     Trap t;
     int pick = rng.i(10);
-    if(pick < 4)      t.kind = TRAP_SPIKE;
-    else if(pick < 7) t.kind = TRAP_SAW;
+    // Saws on their rails and beams across the face only. A loose spike floating in the well reads
+    // as decoration; the reference has nothing mounted in mid-air, only things bolted to the wall.
+    if(pick < 5)      t.kind = TRAP_SAW;
     else if(pick < 9) t.kind = TRAP_BEAM;
     else              t.kind = TRAP_PISTON;
     // the first hazards in the well are centre-shaft only: saws and beams you can see coming and

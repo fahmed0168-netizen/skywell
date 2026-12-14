@@ -5,7 +5,7 @@ set -e
 TOK="$1"
 USER=fahmed0168-netizen
 REPO=skywell
-TAG=v1.2.2
+TAG=v1.3.0
 API=https://api.github.com
 
 auth() { printf 'Authorization: token %s' "$(cat "$TOK")"; }
@@ -36,7 +36,7 @@ esac
 ASK
 chmod +x /tmp/askpass.sh
 git add -A
-git -c core.hooksPath=/dev/null commit -q -m "SKYWELL v1.2.2: clean play area, readable key line, tutorial retires after first flip, pure C++17 and OpenGL" || echo "nothing new to commit"
+git -c core.hooksPath=/dev/null commit -q -m "SKYWELL v1.3.0: one wide foliage column with sky past its edges, 10 m world markers with painted heights, reference HUD, climber scaled to the footage" || echo "nothing new to commit"
 SKYWELL_TOKEN_FILE="$TOK" GIT_ASKPASS=/tmp/askpass.sh GIT_TERMINAL_PROMPT=0 \
   git push -q https://github.com/$USER/$REPO.git main 2>&1 | sed 's/[a-f0-9]\{40\}/***/g' || true
 echo "pushed"

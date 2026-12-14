@@ -60,13 +60,19 @@ void buildPlayerBodyEx(App& app, std::vector<SceneVertex>& out, float grow, bool
   float tuck = p.wall != 0 ? 0.10f : 0.24f;
   const Vec3 ink{0.10f, 0.07f, 0.12f};
 
-  Vec3 body{0.99f, 0.96f, 0.90f}, bodyLight{0.93f, 0.88f, 0.80f};
-  Vec3 head{0.99f, 0.93f, 0.84f}, cap{0.93f, 0.24f, 0.22f}, shoe{0.20f, 0.24f, 0.42f};
-  Vec3 hand{0.99f, 0.93f, 0.84f};
+  // warm brown fur, not white: at this size a pale figure on green foliage disappears
+  Vec3 body{0.74f, 0.50f, 0.28f}, bodyLight{0.86f, 0.63f, 0.38f};
+  Vec3 head{0.88f, 0.68f, 0.44f}, cap{0.90f, 0.22f, 0.20f}, shoe{0.30f, 0.20f, 0.14f};
+  Vec3 hand{0.90f, 0.72f, 0.48f};
 
+  // Measured off the reference footage: the climber is about 5% of the screen height, not the
+  // 13% it was. Everything below is authored at the old size and scaled about the body centre.
+  const float S = 0.46f;
   auto B = [&](Vec3 c, Vec3 h, Vec3 col){
-    Vec3 cc = outline ? Vec3{c.x, c.y, c.z - grow * 1.8f} : c;
-    Vec3 hh{ h.x + grow, h.y + grow, h.z + grow };
+    Vec3 c2{ pivot.x + (c.x - pivot.x) * S, pivot.y + (c.y - pivot.y) * S, c.z };
+    Vec3 h2{ h.x * S, h.y * S, h.z * S };
+    Vec3 cc = outline ? Vec3{c2.x, c2.y, c2.z - grow * 1.8f} : c2;
+    Vec3 hh{ h2.x + grow, h2.y + grow, h2.z + grow };
     addBoxRot(out, pivot, cc, hh, ang, outline ? ink : col);
   };
 
@@ -86,13 +92,13 @@ void buildPlayerBodyEx(App& app, std::vector<SceneVertex>& out, float grow, bool
   B(Vec3{pivot.x + 0.12f, pivot.y - 0.52f + tuck * 1.4f, 0.04f}, Vec3{0.10f, 0.06f, 0.12f}, shoe);
   // eyes are colour-only: an outline eye would be invisible
   if(!outline){
-    addBoxRot(out, pivot, Vec3{pivot.x - 0.09f, pivot.y + 0.40f, 0.19f}, Vec3{0.035f, 0.045f, 0.02f}, ang, ink);
-    addBoxRot(out, pivot, Vec3{pivot.x + 0.09f, pivot.y + 0.40f, 0.19f}, Vec3{0.035f, 0.045f, 0.02f}, ang, ink);
+    addBoxRot(out, pivot, Vec3{pivot.x - 0.09f * S, pivot.y + 0.40f * S, 0.19f}, Vec3{0.035f * S, 0.045f * S, 0.02f}, ang, ink);
+    addBoxRot(out, pivot, Vec3{pivot.x + 0.09f * S, pivot.y + 0.40f * S, 0.19f}, Vec3{0.035f * S, 0.045f * S, 0.02f}, ang, ink);
   }
 }
 
 void buildPlayerBody(App& app, std::vector<SceneVertex>& out){
-  buildPlayerBodyEx(app, out, 0.055f, true);
+  buildPlayerBodyEx(app, out, 0.024f, true);
   buildPlayerBodyEx(app, out, 0.0f, false);
 }
 
@@ -212,13 +218,32 @@ void renderHud(App& app){
     snprintf(buf, sizeof(buf), "%d", app.cfg.best);
     r.drawText(50.0f * s, ty + 2.0f * s, 1.9f * s, Vec3{1.0f, 1.0f, 1.0f}, 1.0f, buf);
 
-    // the charge bar: how hard the jump will be
-    if(app.player.charging){
-      float pw = app.player.jumpPower();
-      float bx = w * 0.5f - 90.0f * s, by = 104.0f * s;
-      r.drawRect(bx, by, 180.0f * s, 12.0f * s, Vec3{0.10f, 0.12f, 0.18f}, 0.85f);
-      r.drawRect(bx, by, 180.0f * s * pw, 12.0f * s,
-                 Vec3{0.35f + 0.6f * pw, 0.95f - 0.45f * pw, 0.45f}, 0.95f);
+    // The thin progress bar to the next 10 m marker, with that marker's number beside it.
+    {
+      float bx = 22.0f * s, by = 84.0f * s, bw = 148.0f * s, bh = 6.0f * s;
+      int nextMark = ((int)std::floor(app.player.maxY / 10.0f) + 1) * 10;
+      float pw = (app.player.maxY - (float)(nextMark - 10)) / 10.0f;
+      if(pw < 0.0f) pw = 0.0f;
+      if(pw > 1.0f) pw = 1.0f;
+      r.drawRect(bx, by, bw, bh, Vec3{0.14f, 0.10f, 0.05f}, 0.45f);
+      r.drawRect(bx, by, bw * pw, bh, Vec3{1.0f, 0.95f, 0.74f}, 0.95f);
+      snprintf(buf, sizeof(buf), "%d", nextMark);
+      r.drawText(bx + bw + 10.0f * s, by - 5.0f * s, 1.3f * s, Vec3{1.0f, 1.0f, 1.0f}, 0.95f, buf);
+    }
+
+    // The pause button: a round pale disc, top right.
+    {
+      float cxp = w - 44.0f * s, cyp = 42.0f * s, rad2 = 22.0f * s;
+      int strips = 20;
+      for(int i = 0; i < strips; ++i){
+        float u = -1.0f + 2.0f * ((float)i + 0.5f) / (float)strips;
+        float hh = rad2 * std::sqrt(1.0f - u * u);
+        float xx = cxp + u * rad2;
+        r.drawRect(xx - rad2 / (float)strips, cyp - hh, 2.0f * rad2 / (float)strips + 0.8f, hh * 2.0f,
+                   Vec3{0.99f, 0.98f, 0.94f}, 0.90f);
+      }
+      r.drawRect(cxp - 7.0f * s, cyp - 9.0f * s, 5.0f * s, 18.0f * s, Vec3{0.22f, 0.19f, 0.16f}, 0.92f);
+      r.drawRect(cxp + 2.0f * s, cyp - 9.0f * s, 5.0f * s, 18.0f * s, Vec3{0.22f, 0.19f, 0.16f}, 0.92f);
     }
 
     if(app.flash > 0.0f){
@@ -227,19 +252,28 @@ void renderHud(App& app){
       float fw = r.textWidth(buf, 3.0f * s);
       r.drawText(w * 0.5f - fw * 0.5f, h * 0.26f, 3.0f * s, Vec3{1.0f, 1.0f, 0.85f}, a, buf);
     }
-    if(app.hintTimer > 0.0f && !app.hintDone && app.state == ST_PLAY){
-      float a = clampf(app.hintTimer, 0.0f, 1.0f);
-      const char* hint = "HOLD TO JUMP HIGHER    TAP IN THE AIR TO BACKFLIP";
-      float hw = r.textWidth(hint, 1.5f * s);
-      r.drawText(w * 0.5f - hw * 0.5f + 2.0f * s, h * 0.40f + 2.0f * s, 1.5f * s, Vec3{0.28f, 0.16f, 0.06f}, 0.5f * a, hint);
-      r.drawText(w * 0.5f - hw * 0.5f, h * 0.40f, 1.5f * s, Vec3{1.0f, 1.0f, 1.0f}, a, hint);
+    // The tutorial is painted in the world, at the height where each idea first matters, so it
+    // scrolls with the climb instead of sitting on the camera like a panel.
+    {
+      const float kUnitsPerScreen = 9.79f;   // 2 * kCamDist * tan(kFovYDeg / 2)
+      float pxPerUnit = h / kUnitsPerScreen;
+      struct Paint { float y; const char* text; } paints[3] = {
+        {   4.0f, "TAP TO WALL JUMP" },
+        {  11.0f, "TAP MID-AIR TO BACKFLIP" },
+        {  19.0f, "HOLD TO JUMP HIGHER" } };
+      for(int i = 0; i < 3; ++i){
+        if(app.player.maxY > paints[i].y + 7.0f) continue;
+        float sy = h * 0.5f - (paints[i].y - app.camY) * pxPerUnit;
+        // only while it sits in the readable middle band: at the screen edge it would collide with
+        // the big height number and with the coins
+        if(sy < h * 0.34f || sy > h * 0.74f) continue;
+        float sc2 = 1.7f * s;
+        float tw2 = r.textWidth(paints[i].text, sc2);
+        float tx2 = w * 0.5f - tw2 * 0.5f;
+        r.drawText(tx2 + 2.0f * s, sy + 2.0f * s, sc2, Vec3{0.98f, 0.96f, 0.88f}, 0.60f, paints[i].text);
+        r.drawText(tx2, sy, sc2, Vec3{0.15f, 0.09f, 0.03f}, 0.95f, paints[i].text);
+      }
     }
-    const char* line = "SPACE / CLICK  HOLD = HIGHER JUMP     TAP IN THE AIR  BACKFLIP     ESC  MENU";
-    // a translucent strip behind the key line: dark brown text vanished where it crossed the dark
-    // foliage, which read as two half-lines. A strip plus a light colour reads on every background.
-    r.drawRect(0.0f, h - 40.0f * s, w, 40.0f * s, Vec3{0.12f, 0.07f, 0.02f}, 0.22f);
-    r.drawText(25.0f * s, h - 27.0f * s, 1.2f * s, Vec3{0.16f, 0.09f, 0.02f}, 0.75f, line);
-    r.drawText(24.0f * s, h - 28.0f * s, 1.2f * s, Vec3{0.98f, 0.97f, 0.94f}, 0.95f, line);
   }
   r.endHud();
 }
