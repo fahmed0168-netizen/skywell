@@ -116,3 +116,23 @@ So this build shows height in metres as the run score, a coin count for the run,
 total, and the high score is the height. That is a defensible reading of the sources, not a copy of
 a formula I could not verify. If the original shows a different unit or adds coins into the score
 number itself, this is the part to correct.
+
+## Measured from the reference footage (v1.3.0)
+
+Source: the user's own 1:58 screen recording, jungle clip, 127 frames at 12.5 fps (360x640).
+Method: every frame extracted, the climber tracked by colour and the 10 m marker line tracked by
+its dash row, both read against a pixel grid overlay on single frames.
+
+| what | measured |
+| --- | --- |
+| climber | 37 x 33 px = 10.3% of width, 5.2% of height |
+| peg | 22 x 63 px = 6% of width, 9.8% of height |
+| painted height digit | ~30 px tall, one marker line on screen at a time |
+| camera scroll while climbing | 14.3 px/frame (179 px/s), easing to 0 in ~14 frames |
+| world scale | ~70 px per metre, so one screen height is about 9 m |
+| wall hold | at least 5.3 s (frames 46-112) with no slide |
+| charge indication | none visible: no gauge, no crouch, no squash |
+| rise per jump | NOT measured: the camera follows continuously, so the climber's screen y only swings 16 px, and both trackers lose him during tumbles |
+
+The controller was not changed on the strength of this, because the one number that would justify a
+change, the rise per jump, is the one that could not be measured.
