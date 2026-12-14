@@ -143,42 +143,38 @@ void pushWallBand(std::vector<SceneVertex>& out, float y0, float y1, const Palet
     AABB face{ Vec3{-kShaftHalfW - 0.05f, y0, -1.15f}, Vec3{kShaftHalfW + 0.05f, y1, -0.80f} };
     pushBox(out, face, faceCol);
     if(castle){
-      Vec3 seam{0.52f, 0.57f, 0.64f};
+      // Per-block tones: three greys spread by a block hash, so the wall has texture without any
+      // extra geometry. One flat grey read as a tiled texture rather than masonry.
+      Vec3 tones[3] = { Vec3{0.73f, 0.78f, 0.84f}, Vec3{0.79f, 0.84f, 0.89f}, Vec3{0.66f, 0.72f, 0.79f} };
       for(int row = 0; row < 16; ++row){
         float yy = y0 + 0.62f * (float)row;
-        AABB hline{ Vec3{-kShaftHalfW, yy - 0.022f, -0.79f}, Vec3{kShaftHalfW, yy + 0.022f, -0.74f} };
-        pushBox(out, hline, seam);
         float off = (row & 1) ? 0.45f : 0.0f;
-        for(float vx = -kShaftHalfW + 0.45f + off; vx < kShaftHalfW; vx += 0.9f){
-          AABB vline{ Vec3{vx - 0.022f, yy, -0.79f}, Vec3{vx + 0.022f, yy + 0.62f, -0.74f} };
-          pushBox(out, vline, seam);
+        for(float vx = -kShaftHalfW - off; vx < kShaftHalfW; vx += 0.9f){
+          unsigned h = (unsigned)(index * 97 + row * 31) + (unsigned)((int)((vx + 12.0f) * 7.0f));
+          AABB blk{ Vec3{vx + 0.025f, yy + 0.025f, -0.78f}, Vec3{vx + 0.875f, yy + 0.595f, -0.75f} };
+          pushBox(out, blk, tones[h % 3u]);
         }
       }
-      // Moss: irregular blobs hanging from the joints, in two greens, not rectangles on the face.
-      for(int m = 0; m < 9; ++m){
-        float mx = -3.0f + 0.75f * (float)((index * 13 + m * 11) % 9);
-        float my = y0 + 0.62f * (float)((index * 5 + m * 3) % 16);
-        float mr = 0.09f + 0.07f * (float)((index + m) % 3);
-        Vec3 mg = (m & 1) ? Vec3{0.34f, 0.62f, 0.30f} : Vec3{0.25f, 0.50f, 0.25f};
-        pushBlob(out, mx, my - mr * 0.7f, -0.70f, mr, mg);
-        if(m % 3 == 0) pushBlob(out, mx + mr * 0.8f, my - mr * 1.6f, -0.70f, mr * 0.7f, mg);
+      // Moss runs in vertical strips down the face, with a clump where a strip crosses a joint.
+      for(int m = 0; m < 3; ++m){
+        float mx = -2.7f + 2.2f * (float)((index * 13 + m * 7) % 3);
+        float mw = 0.11f + 0.09f * (float)((index + m) % 3);
+        AABB strip{ Vec3{mx - mw, y0, -0.72f}, Vec3{mx + mw, y1, -0.68f} };
+        pushBox(out, strip, Vec3{0.29f, 0.55f, 0.27f});
+        for(int k = 0; k < 5; ++k){
+          float jy = y0 + 0.62f * (float)((m * 5 + k) % 16);
+          pushBlob(out, mx + mw * 0.55f, jy, -0.70f, 0.12f, Vec3{0.34f, 0.62f, 0.30f});
+        }
       }
     }
-    // The face stays flat. Tiled rectangles across it read as a bad texture; the reference's column
-    // is one saturated green with clumped shading at the edges only.
-  }
-
-  // The height marker: every chunk base is a multiple of 10 m, so the line and its painted number
-  // land on 10 m intervals. It sits in front of the face and behind the climber, so it reads as
-  // painted on the column.
-  {
+    // dark outline behind, light fill in front: on a dark green face a single pale pass was a ghost,
+    // and on pale stone the outline needs more weight, hence the larger outline pass
     Vec3 ink{0.16f, 0.09f, 0.04f}, paint{0.99f, 0.95f, 0.80f};
     for(float x = -8.6f; x < 8.6f; x += 0.64f){
-      AABB d{ Vec3{x, y0 - 0.05f, -0.62f}, Vec3{x + 0.36f, y0 + 0.05f, -0.54f} };
-      pushBox(out, d, ink);
+      AABB dash{ Vec3{x, y0 - 0.05f, -0.62f}, Vec3{x + 0.36f, y0 + 0.05f, -0.54f} };
+      pushBox(out, dash, ink);
     }
-    // dark outline behind, light fill in front: on a dark green face a single pale pass was a ghost
-    pushNumber(out, -2.66f, y0 + 0.40f, 0.345f, index * 10, ink, -0.03f);
+    pushNumber(out, -2.70f, y0 + 0.36f, 0.40f, index * 10, ink, -0.03f);
     pushNumber(out, -2.62f, y0 + 0.44f, 0.30f, index * 10, paint, 0.0f);
     // The flagpole that stands on every ten-metre line in the footage: dark shaft, pale cap, magenta
     // pennant. World geometry on the face, behind the climber.

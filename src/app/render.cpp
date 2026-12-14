@@ -199,13 +199,18 @@ void renderHud(App& app){
     float tw = r.textWidth(buf, sc);
     float nx = w * 0.5f - tw * 0.5f, ny = 14.0f * s;
     // a soft dark wash behind the number so it reads on bright sky, without becoming a panel
+    // The backing has to work on both palettes: warm brown over jungle, cooler and heavier over the
+    // pale stone, where a pale number on a pale wall vanished.
+    bool stone = app.shaft.themeAt(app.camY) == 1;
+    Vec3 wash = stone ? Vec3{0.06f, 0.09f, 0.14f} : Vec3{0.20f, 0.10f, 0.02f};
+    float washA = stone ? 0.22f : 0.09f;
     for(int i = 0; i < 3; ++i){
       float pad = (30.0f + 22.0f * (float)i) * s;
       r.drawRect(w * 0.5f - tw * 0.5f - pad, ny - 8.0f * s + (float)i * 4.0f * s,
                  tw + pad * 2.0f, (sc * 0.80f + 16.0f * s) - (float)i * 8.0f * s,
-                 Vec3{0.20f, 0.10f, 0.02f}, 0.09f);
+                 wash, washA);
     }
-    r.drawText(nx + 3.0f * s, ny + 3.0f * s, sc, Vec3{0.25f, 0.13f, 0.05f}, 0.55f, buf);
+    r.drawText(nx + 3.0f * s, ny + 3.0f * s, sc, stone ? Vec3{0.08f, 0.10f, 0.14f} : Vec3{0.25f, 0.13f, 0.05f}, stone ? 0.85f : 0.55f, buf);
     r.drawText(nx, ny, sc, Vec3{1.0f, 1.0f, 1.0f}, 1.0f, buf);
 
     // coins, top left: a coin and a count
