@@ -53,7 +53,11 @@ float hazardSpeedScale(int index){
 void pushBlob(std::vector<SceneVertex>& out, float cx, float cy, float cz, float r, Vec3 col){
   // Five slabs whose widths follow a circle. The three-box version left square steps on the column
   // edge, which is the one thing the reference never shows: its foliage is round clumps.
-  const int kSlabs = 7;
+  // More slabs for bigger blobs: a fixed seven leaves visible steps on a tree crown but is plenty
+  // for a small leaf clump, and the crowns are the biggest things on screen.
+  int kSlabs = (int)(r * 4.0f);
+  if(kSlabs < 7) kSlabs = 7;
+  if(kSlabs > 13) kSlabs = 13;
   for(int i = 0; i < kSlabs; ++i){
     float u0 = -1.0f + 2.0f * (float)i / (float)kSlabs;
     float u1 = -1.0f + 2.0f * (float)(i + 1) / (float)kSlabs;
@@ -117,8 +121,12 @@ void pushWallBand(std::vector<SceneVertex>& out, float y0, float y1, const Palet
         float cyk = cy + (k - 0.5f) * 0.55f;
         float cx = sgn * (kShaftHalfW + rad * 0.98f);
         // dark outline behind, leaf colour in front: the clump gets a rim like the footage
-        pushBlob(out, cx, cyk, -0.42f, rad + 0.15f, shade(p.dark, 0.70f));
-        pushBlob(out, cx, cyk, -0.34f, rad, (i & 1) ? p.light : p.dark);
+        bool cas = Shaft::themeForIndex(index) == 1;
+        Vec3 rim = cas ? Vec3{0.46f, 0.51f, 0.58f} : shade(p.dark, 0.70f);
+        Vec3 fill = cas ? ((i & 1) ? Vec3{0.34f, 0.62f, 0.32f} : Vec3{0.80f, 0.85f, 0.90f})
+                        : ((i & 1) ? p.light : p.dark);
+        pushBlob(out, cx, cyk, -0.42f, rad + 0.15f, rim);
+        pushBlob(out, cx, cyk, -0.34f, rad, fill);
       }
     }
   }
@@ -127,8 +135,33 @@ void pushWallBand(std::vector<SceneVertex>& out, float y0, float y1, const Palet
   // the player. Without it the well reads as a gap between two trees, which is the opposite of the
   // reference, where the monkey climbs up the front of one wide column with sky past its edges.
   {
+    bool castle = Shaft::themeForIndex(index) == 1;
+    Vec3 faceCol = castle ? Vec3{0.74f, 0.79f, 0.85f}
+                          : Vec3{p.light.x * 0.92f, p.light.y * 0.98f, p.light.z * 0.92f};
     AABB face{ Vec3{-kShaftHalfW - 0.05f, y0, -1.15f}, Vec3{kShaftHalfW + 0.05f, y1, -0.80f} };
-    pushBox(out, face, Vec3{p.light.x * 0.92f, p.light.y * 0.98f, p.light.z * 0.92f});
+    pushBox(out, face, faceCol);
+    if(castle){
+      Vec3 seam{0.52f, 0.57f, 0.64f};
+      for(int row = 0; row < 8; ++row){
+        float yy = y0 + 1.25f * (float)row;
+        AABB hline{ Vec3{-kShaftHalfW, yy - 0.035f, -0.79f}, Vec3{kShaftHalfW, yy + 0.035f, -0.74f} };
+        pushBox(out, hline, seam);
+        float off = (row & 1) ? 0.9f : 0.0f;
+        for(float vx = -kShaftHalfW + 0.9f + off; vx < kShaftHalfW; vx += 1.8f){
+          AABB vline{ Vec3{vx - 0.035f, yy, -0.79f}, Vec3{vx + 0.035f, yy + 1.25f, -0.74f} };
+          pushBox(out, vline, seam);
+        }
+      }
+      // Moss grows in short narrow patches, not as full-height green pillars.
+      for(int m = 0; m < 5; ++m){
+        float mx = -2.8f + 1.35f * (float)((index * 13 + m * 11) % 5);
+        float mw = 0.10f + 0.09f * (float)((index + m * 3) % 3);
+        float my = y0 + 1.1f * (float)((index * 7 + m * 5) % 8);
+        float mh = 0.7f + 0.5f * (float)((index + m) % 3);
+        AABB strip{ Vec3{mx - mw, my, -0.73f}, Vec3{mx + mw, my + mh, -0.68f} };
+        pushBox(out, strip, Vec3{0.30f, 0.58f, 0.28f});
+      }
+    }
     // The face stays flat. Tiled rectangles across it read as a bad texture; the reference's column
     // is one saturated green with clumped shading at the edges only.
   }
@@ -178,11 +211,15 @@ void pushBackdrop(std::vector<SceneVertex>& out, float y0, float y1, int index){
     float rad = 1.9f + 0.7f * (float)((index + i * 2) % 3);
     float cy = y0 + (y1 - y0) * 0.30f + rad * 0.4f;
     // a crown of overlapping circles rather than stacked boxes
-    pushBlob(out, cx, cy, zNear, rad * 0.78f, Vec3{0.13f, 0.52f, 0.48f});
-    pushBlob(out, cx + rad * 0.46f, cy + rad * 0.22f, zNear, rad * 0.52f, Vec3{0.17f, 0.60f, 0.55f});
-    pushBlob(out, cx - rad * 0.48f, cy + rad * 0.16f, zNear, rad * 0.50f, Vec3{0.12f, 0.47f, 0.44f});
-    pushBlob(out, cx - rad * 0.10f, cy + rad * 0.52f, zNear, rad * 0.44f, Vec3{0.16f, 0.57f, 0.52f});
-    pushBlob(out, cx + rad * 0.22f, cy - rad * 0.42f, zNear, rad * 0.40f, Vec3{0.11f, 0.44f, 0.42f});
+    bool cas = Shaft::themeForIndex(index) == 1;
+    Vec3 crownA = cas ? Vec3{0.68f, 0.74f, 0.81f} : Vec3{0.13f, 0.52f, 0.48f};
+    Vec3 crownB = cas ? Vec3{0.78f, 0.83f, 0.89f} : Vec3{0.17f, 0.60f, 0.55f};
+    Vec3 crownC = cas ? Vec3{0.58f, 0.64f, 0.72f} : Vec3{0.12f, 0.47f, 0.44f};
+    pushBlob(out, cx, cy, zNear, rad * 0.78f, crownA);
+    pushBlob(out, cx + rad * 0.46f, cy + rad * 0.22f, zNear, rad * 0.52f, crownB);
+    pushBlob(out, cx - rad * 0.48f, cy + rad * 0.16f, zNear, rad * 0.50f, crownC);
+    pushBlob(out, cx - rad * 0.10f, cy + rad * 0.52f, zNear, rad * 0.44f, crownB);
+    pushBlob(out, cx + rad * 0.22f, cy - rad * 0.42f, zNear, rad * 0.40f, crownC);
     AABB trunk{ Vec3{cx - 0.20f, y0 - 1.0f, zNear}, Vec3{cx + 0.20f, cy - rad * 0.5f, zNear + 0.3f} };
     pushBox(out, trunk, Vec3{0.52f, 0.38f, 0.24f});
   }
@@ -196,7 +233,8 @@ void pushBackdrop(std::vector<SceneVertex>& out, float y0, float y1, int index){
     float ccx = side * (7.6f + 3.0f * k1);
     float ccy = y0 + (y1 - y0) * (0.30f + 0.40f * (float)((index * 11) % 5) / 4.0f);
     float crad = 0.62f + 0.22f * k1;
-    pushBlob(out, ccx, ccy, -8.5f, crad, Vec3{1.00f, 1.00f, 1.00f});
+    bool casSky = Shaft::themeForIndex(index) == 1;
+    pushBlob(out, ccx, ccy, -8.5f, crad, casSky ? Vec3{1.00f, 0.72f, 0.62f} : Vec3{1.00f, 1.00f, 1.00f});
     pushBlob(out, ccx + crad * 0.90f, ccy - crad * 0.22f, -8.5f, crad * 0.66f,
              Vec3{1.00f, 0.80f, 0.70f});
     pushBlob(out, ccx - crad * 0.85f, ccy - crad * 0.16f, -8.5f, crad * 0.58f,

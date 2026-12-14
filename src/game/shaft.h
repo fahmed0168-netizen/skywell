@@ -82,6 +82,9 @@ public:
   bool hitsTrap(float x, float y, float radius) const;
   // Is there a kick surface at this height on this side? This is the only place the controller asks.
   bool kickableAt(int side, float y) const;
+  // 0 = jungle, 1 = castle. Themes alternate every two chunks (20 m) as you climb.
+  static int themeForIndex(int index) { return ((index / 2) % 2 + 2) % 2; }
+  int themeAt(float y) const { int i = (int)(y / kChunkH); if(i < 0) i = 0; return themeForIndex(i); }
   void setBackdropKickable(bool on) { backdropKickable_ = on; }
   bool backdropKickable() const { return backdropKickable_; }
   int  collectCoins(float x, float y, float radius);   // marks them taken, returns how many

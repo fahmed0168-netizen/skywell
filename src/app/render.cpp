@@ -7,11 +7,11 @@
 
 namespace sky {
 
-Vec3 skyColorFor(float y){
+Vec3 skyColorFor(float y, int theme){
   // bright and warm, getting paler as you climb towards the sun
   float t = clampf(y / 260.0f, 0.0f, 1.0f);
-  Vec3 low{0.99f, 0.62f, 0.30f};
-  Vec3 high{1.00f, 0.86f, 0.62f};
+  Vec3 low = theme == 1 ? Vec3{0.62f, 0.76f, 0.86f} : Vec3{0.99f, 0.62f, 0.30f};
+  Vec3 high = theme == 1 ? Vec3{0.82f, 0.90f, 0.96f} : Vec3{1.00f, 0.86f, 0.62f};
   return Vec3{low.x + (high.x - low.x) * t, low.y + (high.y - low.y) * t, low.z + (high.z - low.z) * t};
 }
 
@@ -139,7 +139,7 @@ void renderWorld(App& app, float dt, bool menuCamera){
   float aspect = (float)app.renderer.width() / (float)app.renderer.height();
   if(aspect < 0.2f) aspect = 1.6f;
   Mat4 proj = Mat4::perspective(rad(kFovYDeg), aspect, 0.4f, 90.0f);
-  Vec3 fog = skyColorFor(cy);
+  Vec3 fog = skyColorFor(cy, app.shaft.themeAt(cy));
   glClearColor(fog.x, fog.y, fog.z, 1.0f);
   app.renderer.beginScene(view, proj, eye, Vec3{-0.35f, 0.82f, 0.45f}, fog, 0.0035f);
 
@@ -272,11 +272,16 @@ void renderHud(App& app){
         // only while it sits in the readable middle band: at the screen edge it would collide with
         // the big height number and with the coins
         if(sy < h * 0.34f || sy > h * 0.74f) continue;
-        float sc2 = 1.7f * s;
+        // Dark outline all round, light fill: at 800x600 a single thin pass read as a dotted ghost.
+        float sc2 = 2.3f * s;
         float tw2 = r.textWidth(paints[i].text, sc2);
         float tx2 = w * 0.5f - tw2 * 0.5f;
-        r.drawText(tx2 + 2.0f * s, sy + 2.0f * s, sc2, Vec3{0.98f, 0.96f, 0.88f}, 0.60f, paints[i].text);
-        r.drawText(tx2, sy, sc2, Vec3{0.15f, 0.09f, 0.03f}, 0.95f, paints[i].text);
+        Vec3 inkOut{0.12f, 0.07f, 0.02f};
+        for(int ox = -1; ox <= 1; ++ox)
+          for(int oy = -1; oy <= 1; ++oy)
+            if(ox || oy)
+              r.drawText(tx2 + (float)ox * 1.6f * s, sy + (float)oy * 1.6f * s, sc2, inkOut, 0.9f, paints[i].text);
+        r.drawText(tx2, sy, sc2, Vec3{1.0f, 0.98f, 0.90f}, 1.0f, paints[i].text);
       }
     }
   }

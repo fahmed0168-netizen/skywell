@@ -103,7 +103,7 @@ void applySettings(App& app);
 void renderWorld(App& app, float dt, bool menuCamera);
 void renderHud(App& app);
 void uploadChunks(App& app);
-Vec3 skyColorFor(float y);
+Vec3 skyColorFor(float y, int theme = 0);
 
 // app/main.cpp
 int runApp(int argc, char** argv);
