@@ -382,6 +382,11 @@ int runSelftest(App& app, const char* cfgPath){
     for(auto& c : clean.chunks()) c.traps.clear();
     Player p;
     p.reset(0.0f, -1);
+    // the real kick-surface predicate: this climb is on pegs, not on a continuous wall
+    p.kickable = [](void* ctx, int side, float y) -> bool {
+      return static_cast<Shaft*>(ctx)->kickableAt(side, y);
+    };
+    p.kickCtx = &clean;
     float t = 0.0f, best = 0.0f;
     float hold = 0.0f;
     for(int i = 0; i < 120 * 30; ++i){
@@ -394,6 +399,9 @@ int runSelftest(App& app, const char* cfgPath){
         press = true;
       }
       p.step(kStep, press, release, held);
+      // the shaft generates ahead of the climber, exactly as the app does: without this the pegs
+      // above the first few chunks do not exist yet and the climber falls through nothing
+      clean.ensure(p.pos.y, 4);
       t += kStep;
       if(p.pos.y > best) best = p.pos.y;
       if(p.pos.y < -kDeathDrop) break;

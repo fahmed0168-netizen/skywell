@@ -62,12 +62,13 @@ void buildPlayerBodyEx(App& app, std::vector<SceneVertex>& out, float grow, bool
 
   // warm brown fur, not white: at this size a pale figure on green foliage disappears
   Vec3 body{0.74f, 0.50f, 0.28f}, bodyLight{0.86f, 0.63f, 0.38f};
-  Vec3 head{0.88f, 0.68f, 0.44f}, cap{0.90f, 0.22f, 0.20f}, shoe{0.30f, 0.20f, 0.14f};
+  Vec3 head{0.90f, 0.70f, 0.46f}, cap{0.90f, 0.22f, 0.20f}, shoe{0.30f, 0.20f, 0.14f};
+  Vec3 band{0.86f, 0.24f, 0.44f};   // the bandana: one saturated band, reads at any size
   Vec3 hand{0.90f, 0.72f, 0.48f};
 
   // Measured off the reference footage: the climber is about 5% of the screen height, not the
   // 13% it was. Everything below is authored at the old size and scaled about the body centre.
-  const float S = 0.46f;
+  const float S = 0.50f;
   auto B = [&](Vec3 c, Vec3 h, Vec3 col){
     Vec3 c2{ pivot.x + (c.x - pivot.x) * S, pivot.y + (c.y - pivot.y) * S, c.z };
     Vec3 h2{ h.x * S, h.y * S, h.z * S };
@@ -76,24 +77,28 @@ void buildPlayerBodyEx(App& app, std::vector<SceneVertex>& out, float grow, bool
     addBoxRot(out, pivot, cc, hh, ang, outline ? ink : col);
   };
 
-  B(Vec3{pivot.x, pivot.y - 0.02f, 0.0f}, Vec3{0.30f, 0.29f, 0.19f}, body);
-  B(Vec3{pivot.x, pivot.y - 0.22f, 0.02f}, Vec3{0.26f, 0.11f, 0.17f}, bodyLight);
-  B(Vec3{pivot.x, pivot.y + 0.40f, 0.0f}, Vec3{0.23f, 0.21f, 0.19f}, head);
-  B(Vec3{pivot.x, pivot.y + 0.60f, 0.0f}, Vec3{0.22f, 0.06f, 0.18f}, cap);
-  B(Vec3{pivot.x, pivot.y + 0.62f, 0.16f}, Vec3{0.13f, 0.05f, 0.06f}, cap);
-  float armY = p.wall != 0 ? 0.26f : 0.06f;
-  B(Vec3{pivot.x - 0.31f, pivot.y + armY, 0.0f}, Vec3{0.075f, 0.15f, 0.08f}, bodyLight);
-  B(Vec3{pivot.x + 0.31f, pivot.y + armY, 0.0f}, Vec3{0.075f, 0.15f, 0.08f}, bodyLight);
-  B(Vec3{pivot.x - 0.31f, pivot.y + armY + 0.16f, 0.0f}, Vec3{0.08f, 0.06f, 0.08f}, hand);
-  B(Vec3{pivot.x + 0.31f, pivot.y + armY + 0.16f, 0.0f}, Vec3{0.08f, 0.06f, 0.08f}, hand);
-  B(Vec3{pivot.x - 0.12f, pivot.y - 0.36f + tuck, 0.0f}, Vec3{0.085f, 0.14f, 0.10f}, shoe);
-  B(Vec3{pivot.x + 0.12f, pivot.y - 0.36f + tuck, 0.0f}, Vec3{0.085f, 0.14f, 0.10f}, shoe);
-  B(Vec3{pivot.x - 0.12f, pivot.y - 0.52f + tuck * 1.4f, 0.04f}, Vec3{0.10f, 0.06f, 0.12f}, shoe);
-  B(Vec3{pivot.x + 0.12f, pivot.y - 0.52f + tuck * 1.4f, 0.04f}, Vec3{0.10f, 0.06f, 0.12f}, shoe);
+  // Cartoon proportions: a big head, a small body, limbs that break the silhouette. At five per
+  // cent of screen height a realistic figure reads as a blob, so the head is nearly as wide as the
+  // body and the bandana gives one high-contrast band at the shoulder line.
+  B(Vec3{pivot.x, pivot.y - 0.04f, 0.0f}, Vec3{0.24f, 0.22f, 0.17f}, body);
+  B(Vec3{pivot.x, pivot.y - 0.20f, 0.02f}, Vec3{0.20f, 0.09f, 0.15f}, bodyLight);
+  B(Vec3{pivot.x, pivot.y + 0.34f, 0.0f}, Vec3{0.25f, 0.23f, 0.19f}, head);
+  B(Vec3{pivot.x, pivot.y + 0.16f, 0.0f}, Vec3{0.27f, 0.055f, 0.20f}, band);
+  B(Vec3{pivot.x, pivot.y + 0.53f, 0.0f}, Vec3{0.19f, 0.045f, 0.16f}, cap);
+  B(Vec3{pivot.x, pivot.y + 0.50f, 0.16f}, Vec3{0.11f, 0.04f, 0.06f}, cap);
+  float armY = p.wall != 0 ? 0.22f : 0.02f;
+  B(Vec3{pivot.x - 0.28f, pivot.y + armY, 0.0f}, Vec3{0.07f, 0.16f, 0.075f}, bodyLight);
+  B(Vec3{pivot.x + 0.28f, pivot.y + armY, 0.0f}, Vec3{0.07f, 0.16f, 0.075f}, bodyLight);
+  B(Vec3{pivot.x - 0.28f, pivot.y + armY + 0.17f, 0.0f}, Vec3{0.085f, 0.065f, 0.085f}, hand);
+  B(Vec3{pivot.x + 0.28f, pivot.y + armY + 0.17f, 0.0f}, Vec3{0.085f, 0.065f, 0.085f}, hand);
+  B(Vec3{pivot.x - 0.10f, pivot.y - 0.30f + tuck, 0.0f}, Vec3{0.085f, 0.13f, 0.095f}, shoe);
+  B(Vec3{pivot.x + 0.10f, pivot.y - 0.30f + tuck, 0.0f}, Vec3{0.085f, 0.13f, 0.095f}, shoe);
+  B(Vec3{pivot.x - 0.10f, pivot.y - 0.44f + tuck * 1.4f, 0.04f}, Vec3{0.10f, 0.055f, 0.12f}, shoe);
+  B(Vec3{pivot.x + 0.10f, pivot.y - 0.44f + tuck * 1.4f, 0.04f}, Vec3{0.10f, 0.055f, 0.12f}, shoe);
   // eyes are colour-only: an outline eye would be invisible
   if(!outline){
-    addBoxRot(out, pivot, Vec3{pivot.x - 0.09f * S, pivot.y + 0.40f * S, 0.19f}, Vec3{0.035f * S, 0.045f * S, 0.02f}, ang, ink);
-    addBoxRot(out, pivot, Vec3{pivot.x + 0.09f * S, pivot.y + 0.40f * S, 0.19f}, Vec3{0.035f * S, 0.045f * S, 0.02f}, ang, ink);
+    addBoxRot(out, pivot, Vec3{pivot.x - 0.10f * S, pivot.y + 0.34f * S, 0.19f}, Vec3{0.045f * S, 0.055f * S, 0.02f}, ang, ink);
+    addBoxRot(out, pivot, Vec3{pivot.x + 0.10f * S, pivot.y + 0.34f * S, 0.19f}, Vec3{0.045f * S, 0.055f * S, 0.02f}, ang, ink);
   }
 }
 

@@ -81,6 +81,12 @@ void App::die(){
 }
 
 void App::updatePlay(float dt, bool press, bool release, bool held){
+  // The controller asks the shaft whether a kick surface is at this height. Nothing in the
+  // controller assumes a continuous wall: the green column is backdrop, the pegs are the surfaces.
+  player.kickable = [](void* ctx, int side, float y) -> bool {
+    return static_cast<Shaft*>(ctx)->kickableAt(side, y);
+  };
+  player.kickCtx = &shaft;
   player.step(dt, press, release, held);
 
   if(player.evJump){

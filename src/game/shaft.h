@@ -37,11 +37,22 @@ struct Trap {
   float angle = 0.0f;      // saw spin
   bool  on = true;         // beam state
   float ext = 0.0f;        // piston extension 0..1
+  float by = 0.0f;         // blade centre height on its rail (saws slide vertically)
 
   void update(float dt);
   // Lethal box in world space for this instant; returns false when the hazard is harmless now.
   bool lethalBox(float& x0, float& x1, float& y0, float& y1) const;
   bool lethalCircle(float& cx, float& cy, float& cr) const;
+};
+
+// A kick surface. Collision lives here, on surface objects, not on the green column: the column is
+// painted backdrop. If the answer ever comes back that the green is also kickable, flip
+// Shaft::setBackdropKickable(true) instead of rewriting the level.
+struct Peg {
+  int   side = -1;        // -1 left, +1 right
+  float x = 0.0f;         // face x
+  float y = 0.0f;         // centre height
+  float hh = 0.60f;       // half height of the kickable span
 };
 
 struct Coin {
@@ -54,6 +65,7 @@ struct Chunk {
   float y0 = 0.0f, y1 = 0.0f;
   std::vector<SceneVertex> verts;     // merged static geometry
   std::vector<Trap> traps;
+  std::vector<Peg>  pegs;
   std::vector<Coin> coins;
   Mesh  mesh;
   bool  uploaded = false;
@@ -68,6 +80,10 @@ public:
   void trim(float y, float behind = 30.0f);       // forget chunks well below the player
 
   bool hitsTrap(float x, float y, float radius) const;
+  // Is there a kick surface at this height on this side? This is the only place the controller asks.
+  bool kickableAt(int side, float y) const;
+  void setBackdropKickable(bool on) { backdropKickable_ = on; }
+  bool backdropKickable() const { return backdropKickable_; }
   int  collectCoins(float x, float y, float radius);   // marks them taken, returns how many
   const Trap* nearestTrap(float y, float within) const;
 
@@ -84,6 +100,7 @@ public:
 
 private:
   unsigned seed_ = 1;
+  bool backdropKickable_ = true;    // the green face is kickable everywhere; pegs are extra grips
   std::vector<Chunk> chunks_;
   std::vector<SceneVertex> base_;
   int generated_ = 0;

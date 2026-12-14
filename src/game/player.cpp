@@ -30,6 +30,13 @@ void Player::step(float dt, bool press, bool release, bool held){
 
   const float lim = kShaftHalfW - kPlayerRadius;
 
+  if(wall != 0 && !canKick(wall)){
+    // there is no peg at this height: nothing to hold, so he keeps falling
+    wall = 0;
+    clingTime = 0.0f;
+    airTime = 0.0f;
+    flipsLeft = 1;
+  }
   if(wall != 0){
     // ---- clinging ----
     clingTime += dt;
@@ -85,7 +92,8 @@ void Player::step(float dt, bool press, bool release, bool held){
     // arriving at a wall means clinging to it, not bouncing off it
     if(pos.x <= -lim && vel.x < 0.0f){
       pos.x = -lim;
-      wall = -1;
+      if(kickable && !kickable(kickCtx, -1, pos.y)){ vel.x = 0.0f; pos.x = -lim + 0.01f; }
+      else { wall = -1;
       vel.x = 0.0f;
       vel.y = 0.0f;
       clingTime = 0.0f;
@@ -93,10 +101,11 @@ void Player::step(float dt, bool press, bool release, bool held){
       flipsLeft = 1;
       spin = 0.0f;
       spinVel = 0.0f;
-      evCling = true;
+      evCling = true; }
     } else if(pos.x >= lim && vel.x > 0.0f){
       pos.x = lim;
-      wall = 1;
+      if(kickable && !kickable(kickCtx, 1, pos.y)){ vel.x = 0.0f; pos.x = lim - 0.01f; }
+      else { wall = 1;
       vel.x = 0.0f;
       vel.y = 0.0f;
       clingTime = 0.0f;
@@ -104,7 +113,7 @@ void Player::step(float dt, bool press, bool release, bool held){
       flipsLeft = 1;
       spin = 0.0f;
       spinVel = 0.0f;
-      evCling = true;
+      evCling = true; }
     }
     if(pos.x < -lim) pos.x = -lim;
     if(pos.x >  lim) pos.x =  lim;

@@ -28,6 +28,11 @@ struct Player {
   int   wall = -1;          // -1 left, +1 right, 0 in the air
   bool  alive = true;
   bool  charging = false;   // a press is down and the jump has not been released yet
+  // The app points this at the shaft. Kick surfaces are data, so the controller never assumes a
+  // continuous wall: if no surface is here, there is nothing to hold on to.
+  bool (*kickable)(void* ctx, int side, float y) = nullptr;
+  void* kickCtx = nullptr;
+  bool canKick(int side) const { return kickable ? kickable(kickCtx, side, pos.y) : true; }
   float charge = 0.0f;      // seconds held, clamped to kChargeMax
   float clingTime = 0.0f;
   float airTime = 0.0f;

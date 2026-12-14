@@ -51,24 +51,29 @@ float hazardSpeedScale(int index){
 // A rounded blob: three stacked boxes with a wider middle. At the sizes this game draws it reads
 // as a soft clump, and it costs 108 vertices, so foliage is cheap.
 void pushBlob(std::vector<SceneVertex>& out, float cx, float cy, float cz, float r, Vec3 col){
-  AABB mid{ Vec3{cx - r, cy - r * 0.62f, cz - r}, Vec3{cx + r, cy + r * 0.62f, cz + r} };
-  pushBox(out, mid, col);
-  AABB top{ Vec3{cx - r * 0.72f, cy + r * 0.50f, cz - r * 0.72f},
-            Vec3{cx + r * 0.72f, cy + r * 0.95f, cz + r * 0.72f} };
-  pushBox(out, top, col);
-  AABB bot{ Vec3{cx - r * 0.78f, cy - r * 0.95f, cz - r * 0.78f},
-            Vec3{cx + r * 0.78f, cy - r * 0.42f, cz + r * 0.78f} };
-  pushBox(out, bot, col);
+  // Five slabs whose widths follow a circle. The three-box version left square steps on the column
+  // edge, which is the one thing the reference never shows: its foliage is round clumps.
+  const int kSlabs = 7;
+  for(int i = 0; i < kSlabs; ++i){
+    float u0 = -1.0f + 2.0f * (float)i / (float)kSlabs;
+    float u1 = -1.0f + 2.0f * (float)(i + 1) / (float)kSlabs;
+    float um = (u0 + u1) * 0.5f;
+    float w = std::sqrt(1.0f - um * um);
+    if(w < 0.12f) w = 0.12f;
+    AABB b{ Vec3{cx - r * w, cy + r * u0, cz - r * 0.55f},
+            Vec3{cx + r * w, cy + r * u1, cz + r * 0.55f} };
+    pushBox(out, b, col);
+  }
 }
 
 // A blocky seven-segment digit, painted flat on the column face. The height markers are the only
 // text that lives in the world rather than on the HUD, so it stays simple and reads small.
-void pushDigit(std::vector<SceneVertex>& out, float x, float y, float s, int d, Vec3 col){
+void pushDigit(std::vector<SceneVertex>& out, float x, float y, float s, int d, Vec3 col, float dz = 0.0f){
   static const int kSeg[10][7] = {
     {1,1,1,1,1,1,0},{0,1,1,0,0,0,0},{1,1,0,1,1,0,1},{1,1,1,1,0,0,1},{0,1,1,0,0,1,1},
     {1,0,1,1,0,1,1},{1,0,1,1,1,1,1},{1,1,1,0,0,0,0},{1,1,1,1,1,1,1},{1,1,1,1,0,1,1}};
   if(d < 0 || d > 9) return;
-  const float w = s * 0.62f, th = s * 0.15f, zz0 = -0.60f, zz1 = -0.52f;
+  const float w = s * 0.58f, th = s * 0.105f, zz0 = -0.60f + dz, zz1 = -0.52f + dz;
   auto seg = [&](float cx, float cy, float hw, float hh){
     AABB b{ Vec3{cx - hw, cy - hh, zz0}, Vec3{cx + hw, cy + hh, zz1} };
     pushBox(out, b, col);
@@ -82,13 +87,13 @@ void pushDigit(std::vector<SceneVertex>& out, float x, float y, float s, int d, 
   if(kSeg[d][6]) seg(x + w * 0.5f, y, w * 0.42f, th * 0.5f);
 }
 
-void pushNumber(std::vector<SceneVertex>& out, float x, float y, float s, int v, Vec3 col){
+void pushNumber(std::vector<SceneVertex>& out, float x, float y, float s, int v, Vec3 col, float dz = 0.0f){
   char b[12];
   int n = 0;
   if(v <= 0){ b[n++] = '0'; }
   while(v > 0 && n < 11){ b[n++] = (char)('0' + v % 10); v /= 10; }
   for(int i = 0; i < n; ++i)
-    pushDigit(out, x + (float)i * s * 0.95f, y, s, b[n - 1 - i] - '0', col);
+    pushDigit(out, x + (float)i * s * 1.35f, y, s, b[n - 1 - i] - '0', col, dz);
 }
 
 void pushWallBand(std::vector<SceneVertex>& out, float y0, float y1, const Palette& p, int index){
@@ -97,26 +102,25 @@ void pushWallBand(std::vector<SceneVertex>& out, float y0, float y1, const Palet
   const float z0 = -0.9f, z1 = 0.9f;
   // A narrow body just outside the play line, then clumps. Nothing solid reaches further out, so
   // the column's edge is ragged and the sky, the trees and the river stay visible past it.
-  const float t = 0.50f;
-  AABB l{ { -kShaftHalfW - t, y0, z0 }, { -kShaftHalfW - 0.02f, y1, z1 } };
-  AABB r{ {  kShaftHalfW + 0.02f, y0, z0 }, {  kShaftHalfW + t, y1, z1 } };
-  pushBox(out, l, p.dark);
-  pushBox(out, r, p.dark);
-
-  // rounded foliage clumps along the face, always just outside the play line
-  for(int i = 0; i < 5; ++i){
-    float cy = y0 + (y1 - y0) * ((float)i + 0.5f) / 5.0f;
-    float k = (float)((index * 31 + i * 17) % 7) / 6.0f;
-    float rad = 0.50f + 0.52f * k;
-    Vec3 leaf = (i & 1) ? p.light : p.dark;
-    // the clumps sit strictly outside the play line: a blob whose inner edge crossed it would
-    // draw over the climber, which is exactly what made the character hard to see
-    pushBlob(out, -kShaftHalfW - rad * 0.80f, cy, 0.0f, rad, leaf);
-    pushBlob(out,  kShaftHalfW + rad * 0.80f, cy + 0.45f, 0.0f, rad, leaf);
-    float k2 = (float)((index * 13 + i * 29) % 5) / 4.0f;
-    float rad2 = 0.34f + 0.30f * k2;
-    pushBlob(out, -kShaftHalfW - rad * 0.80f - rad2 * 0.9f, cy + 0.9f, -0.5f, rad2, shade(leaf, 0.80f));
-    pushBlob(out,  kShaftHalfW + rad * 0.80f + rad2 * 0.9f, cy - 0.8f, -0.5f, rad2, shade(leaf, 0.80f));
+  // The column edge is a chain of overlapping round clumps, each drawn once in a darker green as an
+  // outline and once in leaf colour inside it. Nothing straight is drawn on the silhouette: the
+  // reference's edge is all round clumps, and square steps were the biggest visual gap.
+  {
+    const int kClumps = 14;
+    for(int i = 0; i < kClumps; ++i){
+      float cy = y0 + (y1 - y0) * ((float)i + 0.5f) / (float)kClumps;
+      for(int sd = 0; sd < 2; ++sd){
+        float sgn = sd ? 1.0f : -1.0f;
+        unsigned h = (unsigned)(index * 733 + i * 97 + sd * 41 + 13);
+        float k = (float)(h % 1000u) / 999.0f;
+        float rad = 0.34f + 0.22f * k;
+        float cyk = cy + (k - 0.5f) * 0.55f;
+        float cx = sgn * (kShaftHalfW + rad * 0.98f);
+        // dark outline behind, leaf colour in front: the clump gets a rim like the footage
+        pushBlob(out, cx, cyk, -0.42f, rad + 0.15f, shade(p.dark, 0.70f));
+        pushBlob(out, cx, cyk, -0.34f, rad, (i & 1) ? p.light : p.dark);
+      }
+    }
   }
 
   // The column face the climber works against: solid foliage filling the play line, drawn behind
@@ -124,29 +128,9 @@ void pushWallBand(std::vector<SceneVertex>& out, float y0, float y1, const Palet
   // reference, where the monkey climbs up the front of one wide column with sky past its edges.
   {
     AABB face{ Vec3{-kShaftHalfW - 0.05f, y0, -1.15f}, Vec3{kShaftHalfW + 0.05f, y1, -0.80f} };
-    pushBox(out, face, p.dark);
-    // flat clumps on the face, in front of the panel and behind the climber: a solid slab reads as
-    // a wall of paint, and the clumps are what make it look like packed foliage
-    for(int i = 0; i < 7; ++i){
-      float k = (float)((index * 19 + i * 23) % 6) / 5.0f;
-      float cy = y0 + (y1 - y0) * ((float)i + 0.4f) / 7.0f;
-      float fx = ((float)((index * 7 + i * 11) % 5) - 2.0f) * 1.05f;
-      float hw = 0.55f + 0.75f * k;
-      float hh = 0.32f + 0.42f * k;
-      AABB cl{ Vec3{fx - hw, cy - hh, -0.80f}, Vec3{fx + hw, cy + hh, -0.62f} };
-      pushBox(out, cl, (i & 1) ? p.light : shade(p.light, 0.86f));
-    }
-  }
-
-  // Orange wooden pegs jutting from the column edges: the reference's clearest handhold cue.
-  for(int i = 0; i < 2; ++i){
-    float sgn = (i & 1) ? 1.0f : -1.0f;
-    float py = y0 + (y1 - y0) * (0.30f + 0.40f * (float)i);
-    float px = sgn * (kShaftHalfW - 0.55f);
-    AABB peg{ Vec3{px - 0.15f, py - 0.46f, -0.30f}, Vec3{px + 0.15f, py + 0.46f, 0.08f} };
-    pushBox(out, peg, Vec3{0.90f, 0.52f, 0.16f});
-    AABB cap{ Vec3{px - 0.19f, py + 0.38f, -0.34f}, Vec3{px + 0.19f, py + 0.54f, 0.12f} };
-    pushBox(out, cap, Vec3{0.98f, 0.66f, 0.24f});
+    pushBox(out, face, Vec3{p.light.x * 0.92f, p.light.y * 0.98f, p.light.z * 0.92f});
+    // The face stays flat. Tiled rectangles across it read as a bad texture; the reference's column
+    // is one saturated green with clumped shading at the edges only.
   }
 
   // The height marker: every chunk base is a multiple of 10 m, so the line and its painted number
@@ -158,16 +142,12 @@ void pushWallBand(std::vector<SceneVertex>& out, float y0, float y1, const Palet
       AABB d{ Vec3{x, y0 - 0.05f, -0.62f}, Vec3{x + 0.36f, y0 + 0.05f, -0.54f} };
       pushBox(out, d, ink);
     }
-    pushNumber(out, -2.62f, y0 + 0.44f, 0.30f, index * 10, paint);
+    // dark outline behind, light fill in front: on a dark green face a single pale pass was a ghost
+    pushNumber(out, -2.66f, y0 + 0.40f, 0.345f, index * 10, ink, -0.03f);
+    pushNumber(out, -2.62f, y0 + 0.44f, 0.30f, index * 10, paint, 0.0f);
   }
-  // bright rock bands across the face: the thing the eye tracks while climbing
-  for(int i = 0; i < 4; ++i){
-    float a = y0 + 2.5f * (float)i;
-    AABB lr{ { -kShaftHalfW - 0.06f, a, z0 }, { -kShaftHalfW + 0.10f, a + 0.20f, z1 } };
-    AABB rr{ {  kShaftHalfW - 0.10f, a, z0 }, {  kShaftHalfW + 0.06f, a + 0.20f, z1 } };
-    pushBox(out, lr, p.rib);
-    pushBox(out, rr, p.rib);
-  }
+  // no horizontal bars on the wall: a bright bar reads as a ledge you can land on, and in this game
+  // landing on the wrong thing kills you, so the face stays clear
 }
 
 // Two layers of scenery behind the well. They sit at different depths, so the perspective camera
@@ -179,13 +159,33 @@ void pushBackdrop(std::vector<SceneVertex>& out, float y0, float y1, int index){
   // can land on, and this game kills you for landing on the wrong thing, so the sky stays clean
   // and the only things in the column are walls, hazards and coins. Interest comes from the tree
   // crowns at the sides, which sit outside the play line.
-  for(int i = 0; i < 4; ++i){
+  for(int i = 0; i < 2; ++i){
     float side = (i % 2) ? 1.0f : -1.0f;
-    float cx = side * (6.6f + 1.9f * (float)((index * 7 + i * 3) % 4));
-    float rad = 2.1f + 0.6f * (float)((index + i * 2) % 3);
-    pushBlob(out, cx, y0 + (y1 - y0) * 0.35f + rad * 0.3f, zNear, rad, Vec3{0.16f, 0.55f, 0.50f});
-    AABB trunk{ Vec3{cx - 0.22f, y0, zNear}, Vec3{cx + 0.22f, y0 + (y1 - y0) * 0.45f, zNear + 0.3f} };
-    pushBox(out, trunk, Vec3{0.55f, 0.40f, 0.26f});
+    float cx = side * (9.6f + 1.8f * (float)((index * 7 + i * 3) % 3));
+    float rad = 1.9f + 0.7f * (float)((index + i * 2) % 3);
+    float cy = y0 + (y1 - y0) * 0.30f + rad * 0.4f;
+    // a crown of overlapping circles rather than stacked boxes
+    pushBlob(out, cx, cy, zNear, rad * 0.78f, Vec3{0.13f, 0.52f, 0.48f});
+    pushBlob(out, cx + rad * 0.46f, cy + rad * 0.22f, zNear, rad * 0.52f, Vec3{0.17f, 0.60f, 0.55f});
+    pushBlob(out, cx - rad * 0.48f, cy + rad * 0.16f, zNear, rad * 0.50f, Vec3{0.12f, 0.47f, 0.44f});
+    pushBlob(out, cx - rad * 0.10f, cy + rad * 0.52f, zNear, rad * 0.44f, Vec3{0.16f, 0.57f, 0.52f});
+    pushBlob(out, cx + rad * 0.22f, cy - rad * 0.42f, zNear, rad * 0.40f, Vec3{0.11f, 0.44f, 0.42f});
+    AABB trunk{ Vec3{cx - 0.20f, y0 - 1.0f, zNear}, Vec3{cx + 0.20f, cy - rad * 0.5f, zNear + 0.3f} };
+    pushBox(out, trunk, Vec3{0.52f, 0.38f, 0.24f});
+  }
+  // Clouds in the sky past the column: white tops with a coral underside, far back so they drift
+  // slowly. They stay outside the column, so nothing in the play area can read as a ledge.
+  {
+    float side = (index & 1) ? 1.0f : -1.0f;
+    float k1 = (float)((index * 37) % 7) / 6.0f;
+    float ccx = side * (8.0f + 4.0f * k1);
+    float ccy = y0 + (y1 - y0) * (0.32f + 0.34f * (float)((index * 11) % 5) / 4.0f);
+    float crad = 1.5f + 0.7f * k1;
+    pushBlob(out, ccx, ccy, -6.5f, crad, Vec3{1.00f, 1.00f, 1.00f});
+    pushBlob(out, ccx + crad * 0.85f, ccy - crad * 0.30f, -6.5f, crad * 0.62f,
+             Vec3{1.00f, 0.78f, 0.68f});
+    pushBlob(out, ccx - crad * 0.80f, ccy - crad * 0.22f, -6.5f, crad * 0.52f,
+             Vec3{0.99f, 0.94f, 0.90f});
   }
 }
 
@@ -195,7 +195,8 @@ void Trap::update(float dt){
   t += dt;
   switch(kind){
     case TRAP_SAW: {
-      x = range * std::sin(t * omega + phase);
+      // the blade slides up and down its short vertical rail, bolted flat to the column
+      by = y + range * std::sin(t * omega + phase);
       angle = t * 7.5f;
       break;
     }
@@ -240,7 +241,7 @@ bool Trap::lethalBox(float& x0, float& x1, float& y0, float& y1) const {
 
 bool Trap::lethalCircle(float& cx, float& cy, float& cr) const {
   if(kind != TRAP_SAW) return false;
-  cx = x; cy = y; cr = r;
+  cx = x; cy = by; cr = r;
   return true;
 }
 
@@ -257,9 +258,28 @@ void Shaft::buildBase(){
     pushBlob(base_, -kShaftHalfW - 0.6f, cy, 0.0f, 1.1f, p.dark);
     pushBlob(base_,  kShaftHalfW + 0.6f, cy, 0.0f, 1.1f, p.dark);
   }
+  // the river far below, so the base of the climb sits in a landscape rather than in nothing
+  AABB river{ { -16.0f, -9.2f, -22.0f }, { 16.0f, -7.8f, -13.0f } };
+  pushBox(base_, river, Vec3{0.13f, 0.60f, 0.64f});
+  AABB bank{ { -16.0f, -7.8f, -22.0f }, { 16.0f, -7.3f, -13.0f } };
+  pushBox(base_, bank, Vec3{0.30f, 0.52f, 0.26f});
+
   // the ground the tower grows out of
   AABB ground{ { -9.0f, -7.6f, z0 - 1.0f }, { 9.0f, -7.0f, z1 + 1.0f } };
   pushBox(base_, ground, Vec3{0.55f, 0.42f, 0.28f});
+}
+
+bool Shaft::kickableAt(int side, float y) const {
+  if(backdropKickable_) return true;
+  if(side == 0) return false;
+  for(const auto& c : chunks_){
+    if(y < c.y0 - 2.0f || y > c.y1 + 2.0f) continue;
+    for(const auto& pg : c.pegs){
+      if(pg.side != side) continue;
+      if(std::fabs(pg.y - y) <= pg.hh + 0.55f) return true;
+    }
+  }
+  return false;
 }
 
 void Shaft::clear(){
@@ -272,6 +292,25 @@ void Shaft::reset(unsigned seed){
   seed_ = seed ? seed : 1u;
   buildBase();
   ensure(0.0f, 4);
+  // Always a kick surface under the start. Without it the climber has nothing to hold at spawn and
+  // falls before the first input, which is a bug whatever we decide about arc length.
+  if(!chunks_.empty()){
+    Chunk& c0 = chunks_[0];
+    for(int sd = 0; sd < 2; ++sd){
+      int side = sd ? 1 : -1;
+      Peg pg;
+      pg.side = side;
+      pg.x = (float)side * (kShaftHalfW - 0.45f);
+      pg.y = 0.8f;
+      pg.hh = 0.50f;
+      c0.pegs.push_back(pg);
+      float px = pg.x;
+      AABB edge{ Vec3{px - 0.26f, 0.25f, -0.40f}, Vec3{px + 0.26f, 1.35f, 0.06f} };
+      pushBox(c0.verts, edge, Vec3{0.42f, 0.16f, 0.05f});
+      AABB bar{ Vec3{px - 0.21f, 0.30f, -0.36f}, Vec3{px + 0.21f, 1.30f, 0.10f} };
+      pushBox(c0.verts, bar, Vec3{1.00f, 0.56f, 0.12f});
+    }
+  }
 }
 
 void Shaft::generate(int index){
@@ -280,6 +319,32 @@ void Shaft::generate(int index){
   c.y0 = (float)index * kChunkH;
   c.y1 = c.y0 + kChunkH;
   const Palette& p = paletteFor(index);
+  // Kick surfaces: a handful of slim bright pegs scattered on the column face, irregular gaps of
+  // 2 to 4 m, inset from the edge so they sit on the green rather than out in the sky. They are
+  // grips on a face that is kickable everywhere, so missing one never strands the climber.
+  {
+    Rng prng((unsigned)(seed_ * 2246822519u) ^ (unsigned)(index * 2654435761u + 7u));
+    int n = 3 + prng.i(2);
+    float py = c.y0 + 1.0f + prng.f() * 1.6f;
+    int side = prng.i(2) ? 1 : -1;
+    for(int i = 0; i < n && py < c.y1 - 1.0f; ++i){
+      Peg pg;
+      pg.side = side;
+      pg.x = (float)side * (kShaftHalfW - 0.45f);
+      pg.y = py;
+      pg.hh = 0.50f;
+      c.pegs.push_back(pg);
+      float px = pg.x;
+      AABB edge{ Vec3{px - 0.26f, py - 0.55f, -0.40f}, Vec3{px + 0.26f, py + 0.55f, 0.06f} };
+      pushBox(c.verts, edge, Vec3{0.42f, 0.16f, 0.05f});
+      AABB bar{ Vec3{px - 0.21f, py - 0.50f, -0.36f}, Vec3{px + 0.21f, py + 0.50f, 0.10f} };
+      pushBox(c.verts, bar, Vec3{1.00f, 0.56f, 0.12f});
+      AABB hi{ Vec3{px - 0.07f, py - 0.42f, 0.11f}, Vec3{px + 0.07f, py + 0.42f, 0.14f} };
+      pushBox(c.verts, hi, Vec3{1.00f, 0.74f, 0.34f});
+      side = -side;
+      py += 2.0f + prng.f() * 2.0f;
+    }
+  }
   pushBackdrop(c.verts, c.y0, c.y1, index);
   pushWallBand(c.verts, c.y0, c.y1, p, index);
 
@@ -294,41 +359,17 @@ void Shaft::generate(int index){
     lastY = y;
 
     Trap t;
-    int pick = rng.i(10);
-    // Saws on their rails and beams across the face only. A loose spike floating in the well reads
-    // as decoration; the reference has nothing mounted in mid-air, only things bolted to the wall.
-    if(pick < 5)      t.kind = TRAP_SAW;
-    else if(pick < 9) t.kind = TRAP_BEAM;
-    else              t.kind = TRAP_PISTON;
-    // the first hazards in the well are centre-shaft only: saws and beams you can see coming and
-    // time. Wall-mounted hazards only appear once the rhythm is established, at 40 m.
-    if(index <= 3 && (t.kind == TRAP_SPIKE || t.kind == TRAP_PISTON))
-      t.kind = (rng.i(2) ? TRAP_SAW : TRAP_BEAM);
-
+    // Every hazard is a circular saw on a short vertical rail bolted flat to the column, with the
+    // disc sliding up and down it. No bare rails, no floating spikes, no cross-shaft bars.
+    t.kind = TRAP_SAW;
     t.y = y;
+    t.side = (rng.i(2) ? 1 : -1);
+    t.x = (float)t.side * (kShaftHalfW - 0.80f);
+    t.r = 0.42f;
+    t.range = 0.85f + 0.35f * rng.f();
+    t.omega = (0.55f + 0.55f * rng.f()) * speed;
     t.phase = rng.f() * 6.2831853f;
-    if(t.kind == TRAP_SPIKE){
-      t.side = rng.i(2) ? 1 : -1;
-      t.hh = 0.55f;
-      t.x = (float)t.side * kShaftHalfW;
-    } else if(t.kind == TRAP_PISTON){
-      t.side = rng.i(2) ? 1 : -1;
-      t.x = (float)t.side * kShaftHalfW;
-      t.period = 2.2f - 0.5f * speed;
-      t.omega = 6.2831853f / t.period;
-    } else if(t.kind == TRAP_SAW){
-      t.side = 0;
-      t.r = 0.52f;
-      t.range = 1.4f + rng.f() * 1.1f;
-      t.omega = (0.55f + 0.55f * rng.f()) * speed;
-      t.x = t.range * std::sin(t.phase);
-    } else {
-      t.side = 0;
-      t.hh = 0.10f;
-      t.period = 2.4f - 0.7f * speed + 0.5f * rng.f();
-      t.duty = 0.42f + 0.16f * rng.f();
-      t.on = true;
-    }
+    t.by = t.y;
     c.traps.push_back(t);
   }
   // coins: the thing that makes a risky jump worth taking
@@ -423,11 +464,14 @@ void Shaft::buildTrapGeometry(const Trap& t, std::vector<SceneVertex>& out){
   const float z0 = -1.55f, z1 = 1.55f;
   // Danger palette: violet and magenta against the greens, cyan against the orange sky. Nothing
   // in the world is these colours except something that can kill you.
+  // Blade orange-red, rail near-black with pale dashes, mounts dark metal. The reference's saws are
+  // the only warm metal in the scene, so they read as danger without a bright outline.
   Vec3 hot{0.62f, 0.10f, 0.72f};
   Vec3 hotTip{1.0f, 0.99f, 1.0f};
-  Vec3 steel{0.52f, 0.16f, 0.70f};
-  Vec3 steelDark{0.30f, 0.06f, 0.42f};
-  Vec3 beamCol{0.10f, 0.92f, 0.96f};
+  Vec3 steel{0.92f, 0.36f, 0.20f};
+  Vec3 steelDark{0.52f, 0.16f, 0.10f};
+  Vec3 railCol{0.13f, 0.13f, 0.16f};
+  Vec3 railDash{0.74f, 0.76f, 0.80f};
 
   if(t.kind == TRAP_SPIKE || t.kind == TRAP_PISTON){
     float reach = (t.kind == TRAP_SPIKE) ? 0.95f : (0.30f + t.ext * 1.35f);
@@ -456,52 +500,75 @@ void Shaft::buildTrapGeometry(const Trap& t, std::vector<SceneVertex>& out){
                  { baseX + (s > 0 ? 0.02f : -0.10f) + 0.06f, t.y + halfH + 0.10f, z1 } };
     pushBox(out, collar, steelDark);
   } else if(t.kind == TRAP_SAW){
+    // A short vertical rail bolted flat to the column, with the disc sliding up and down it. A rail
+    // with no disc on it never exists: the rail is only ever drawn as part of its saw.
+    float railTop = t.y + t.range + 0.34f, railBot = t.y - t.range - 0.34f;
+    AABB rail{ { t.x - 0.17f, railBot, -0.60f }, { t.x + 0.17f, railTop, -0.34f } };
+    pushBox(out, rail, railCol);
+    int nd = (int)((railTop - railBot) / 0.22f);
+    if(nd < 3) nd = 3;
+    if(nd > 14) nd = 14;
+    for(int i = 0; i < nd; ++i){
+      float yy = railBot + 0.10f + (railTop - railBot - 0.20f) * (float)i / (float)(nd - 1);
+      AABB dd{ { t.x - 0.10f, yy - 0.055f, -0.33f }, { t.x + 0.10f, yy + 0.055f, -0.26f } };
+      pushBox(out, dd, railDash);
+    }
     const int N = 12;
     float r = t.r;
+    float cyb = t.by;
     for(int i = 0; i < N; ++i){
       float a0 = t.angle + 6.2831853f * (float)i / (float)N;
       float a1 = t.angle + 6.2831853f * (float)(i + 1) / (float)N;
-      Vec3 c0{ t.x + std::cos(a0) * r, t.y + std::sin(a0) * r, 0.0f };
-      Vec3 c1{ t.x + std::cos(a1) * r, t.y + std::sin(a1) * r, 0.0f };
-      Vec3 f0{ c0.x, c0.y, 0.14f }, f1{ c1.x, c1.y, 0.14f };
-      Vec3 b0{ c0.x, c0.y, -0.14f }, b1{ c1.x, c1.y, -0.14f };
-      Vec3 hubF{ t.x, t.y, 0.14f }, hubB{ t.x, t.y, -0.14f };
-      pushTri(out, f0, f1, hubF, steel);
-      pushTri(out, b1, b0, hubB, steelDark);
+      Vec3 c0{ t.x + std::cos(a0) * r, cyb + std::sin(a0) * r, 0.0f };
+      Vec3 c1{ t.x + std::cos(a1) * r, cyb + std::sin(a1) * r, 0.0f };
+      Vec3 f0{ c0.x, c0.y, 0.20f }, f1{ c1.x, c1.y, 0.20f };
+      Vec3 b0{ c0.x, c0.y, -0.20f }, b1{ c1.x, c1.y, -0.20f };
+      Vec3 hf{ t.x, cyb, 0.20f }, hb{ t.x, cyb, -0.20f };
+      pushTri(out, f0, f1, hf, steel);
+      pushTri(out, b1, b0, hb, steelDark);
       pushTri(out, f0, b0, b1, steelDark);
       pushTri(out, f0, b1, f1, steelDark);
-      // a tooth sticking out of every other rim segment
       if((i & 1) == 0){
         float am = 0.5f * (a0 + a1);
-        Vec3 tip{ t.x + std::cos(am) * (r + 0.18f), t.y + std::sin(am) * (r + 0.18f), 0.0f };
-        pushTri(out, Vec3{f0.x, f0.y, 0.10f}, Vec3{f1.x, f1.y, 0.10f}, tip, steel);
-        pushTri(out, Vec3{f0.x, f0.y, -0.10f}, tip, Vec3{f1.x, f1.y, -0.10f}, steel);
+        Vec3 tip{ t.x + std::cos(am) * (r + 0.16f), cyb + std::sin(am) * (r + 0.16f), 0.0f };
+        pushTri(out, Vec3{f0.x, f0.y, 0.14f}, Vec3{f1.x, f1.y, 0.14f}, tip, steel);
+        pushTri(out, Vec3{f0.x, f0.y, -0.14f}, tip, Vec3{f1.x, f1.y, -0.14f}, steel);
       }
     }
   } else if(t.kind == TRAP_BEAM){
-    // Emitters are chunky housings on both walls and are always drawn, so the beam is never a
-    // surprise. The beam itself is a fence of thin bars with the shaft visible between them: a
-    // solid slab read as a platform you could stand on, which is exactly what it is not.
-    AABB e0{ { -kShaftHalfW, t.y - 0.30f, z0 + 0.1f }, { -kShaftHalfW + 0.42f, t.y + 0.30f, z1 - 0.1f } };
-    AABB e1{ {  kShaftHalfW - 0.42f, t.y - 0.30f, z0 + 0.1f }, { kShaftHalfW, t.y + 0.30f, z1 - 0.1f } };
-    pushBox(out, e0, steelDark);
-    pushBox(out, e1, steelDark);
+    // A dark striped rail laid across the shaft with a row of small saws on it. The rail and its
+    // mounts are always drawn so the threat is never a surprise. The saws cover the whole span, so
+    // what is drawn is exactly what kills you.
+    AABB e0{ { -kShaftHalfW, t.y - 0.30f, -0.70f }, { -kShaftHalfW + 0.34f, t.y + 0.30f, -0.10f } };
+    AABB e1{ {  kShaftHalfW - 0.34f, t.y - 0.30f, -0.70f }, { kShaftHalfW, t.y + 0.30f, -0.10f } };
+    pushBox(out, e0, Vec3{0.26f, 0.26f, 0.30f});
+    pushBox(out, e1, Vec3{0.26f, 0.26f, 0.30f});
+    AABB rail{ { -kShaftHalfW + 0.30f, t.y - 0.17f, -0.66f }, { kShaftHalfW - 0.30f, t.y + 0.17f, -0.38f } };
+    pushBox(out, rail, railCol);
+    for(int i = 0; i < 13; ++i){
+      float dx = -kShaftHalfW + 0.42f + (2.0f * kShaftHalfW - 0.84f) * (float)i / 12.0f;
+      AABB dd{ { dx - 0.085f, t.y - 0.085f, -0.37f }, { dx + 0.085f, t.y + 0.085f, -0.30f } };
+      pushBox(out, dd, railDash);
+    }
     if(t.on){
-      float pulse = 0.78f + 0.22f * std::sin(t.t * 15.0f);
-      Vec3 bc{ beamCol.x * pulse, beamCol.y * pulse, beamCol.z * pulse };
-      const int bars = 9;
-      for(int i = 0; i < bars; ++i){
-        float x = -kShaftHalfW + 0.55f + (2.0f * kShaftHalfW - 1.1f) * (float)i / (float)(bars - 1);
-        float hh = 0.26f + 0.05f * std::sin(t.t * 15.0f + (float)i);
-        AABB bar{ { x - 0.055f, t.y - hh, z0 + 0.35f }, { x + 0.055f, t.y + hh, z1 - 0.35f } };
-        pushBox(out, bar, bc);
-        AABB tip{ { x - 0.075f, t.y - hh - 0.06f, z0 + 0.5f }, { x + 0.075f, t.y + hh + 0.06f, z1 - 0.5f } };
-        pushBox(out, tip, Vec3{0.85f, 1.0f, 1.0f});
+      const int blades = 5, N = 9;
+      float r = 0.34f;
+      for(int b = 0; b < blades; ++b){
+        float cx = -kShaftHalfW + 0.62f + (2.0f * kShaftHalfW - 1.24f) * (float)b / (float)(blades - 1);
+        for(int i = 0; i < N; ++i){
+          float a0 = t.t * 9.0f + 6.2831853f * (float)i / (float)N;
+          float a1 = t.t * 9.0f + 6.2831853f * (float)(i + 1) / (float)N;
+          Vec3 c0{ cx + std::cos(a0) * r, t.y + std::sin(a0) * r, 0.0f };
+          Vec3 c1{ cx + std::cos(a1) * r, t.y + std::sin(a1) * r, 0.0f };
+          Vec3 f0{ c0.x, c0.y, 0.20f }, f1{ c1.x, c1.y, 0.20f };
+          Vec3 b0v{ c0.x, c0.y, -0.20f }, b1v{ c1.x, c1.y, -0.20f };
+          Vec3 hf{ cx, t.y, 0.20f }, hb{ cx, t.y, -0.20f };
+          pushTri(out, f0, f1, hf, steel);
+          pushTri(out, b1v, b0v, hb, steelDark);
+          pushTri(out, f0, b0v, b1v, steelDark);
+          pushTri(out, f0, b1v, f1, steelDark);
+        }
       }
-      // the core the bars hang off, so it reads as one thing
-      AABB core{ { -kShaftHalfW + 0.42f, t.y - 0.035f, z0 + 0.45f },
-                 {  kShaftHalfW - 0.42f, t.y + 0.035f, z1 - 0.45f } };
-      pushBox(out, core, Vec3{0.90f, 1.0f, 1.0f});
     }
   }
 }
